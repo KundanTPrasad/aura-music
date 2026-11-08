@@ -277,12 +277,14 @@ function syncLikes() {
 let ytPlayer = null;
 let ytReady = false;
 let ytTicker = null;
+let pendingTrack = null;
 
-window.onYouTubeIframeAPIReady = function() {
+function createYTPlayer() {
+  if (ytPlayer || !window.YT || !window.YT.Player) return;
   try {
     ytPlayer = new YT.Player("ytAudioPlayer", {
-      height: "1",
-      width: "1",
+      height: "180",
+      width: "240",
       playerVars: {
         autoplay: 1,
         controls: 0,
@@ -295,6 +297,13 @@ window.onYouTubeIframeAPIReady = function() {
         onReady: () => {
           ytReady = true;
           try { ytPlayer.setVolume(Math.round(state.volume * 100)); } catch (_) {}
+          if (pendingTrack) {
+            const pt = pendingTrack;
+            pendingTrack = null;
+            ytPlayer.loadVideoById(pt.videoId);
+            ytPlayer.playVideo();
+            startYtTicker();
+          }
         },
         onStateChange: (e) => {
           if (e.data === 1) { // PLAYING
@@ -320,7 +329,13 @@ window.onYouTubeIframeAPIReady = function() {
   } catch (err) {
     console.warn("YouTube player init error:", err);
   }
-};
+}
+
+if (window.YT && window.YT.Player) {
+  createYTPlayer();
+} else {
+  window.onYouTubeIframeAPIReady = createYTPlayer;
+}
 
 function startYtTicker() {
   clearInterval(ytTicker);
@@ -451,7 +466,7 @@ function playTrack(t, list, back = false) {
   state.current = t; state.errors = 0;
 
   // Primary playback engine: Direct browser YouTube stream (0ms, no 502, no datacenter block)
-  if (ytReady && ytPlayer && typeof ytPlayer.loadVideoById === "function") {
+  if (ytPlayer && ytReady && typeof ytPlayer.loadVideoById === "function") {
     try {
       audio.pause();
       audio.src = "";
@@ -460,16 +475,12 @@ function playTrack(t, list, back = false) {
       ytPlayer.playVideo();
       startYtTicker();
     } catch (e) {
-      console.warn("YT load failed, falling back to proxy:", e);
-      audio.src = `${API}/api/stream/${t.videoId}`;
-      audio.play().catch(() => {});
+      console.warn("YT load error:", e);
     }
   } else {
-    audio.src = `${API}/api/stream/${t.videoId}`;
-    el.progressBarBuffered.style.width = "0%";
-    setFill(0);
-    connectAnalyser();
-    audio.play().catch(err => { if (err.name !== "AbortError") toast("Press play to start audio", "play"); });
+    pendingTrack = t;
+    toast(`Playing “${t.title}”…`, "play");
+    if (!ytPlayer) createYTPlayer();
   }
 
   state.history = [t, ...state.history.filter(x => x.videoId !== t.videoId)].slice(0, 50);
@@ -552,11 +563,6 @@ function addToQueue(t) {
 function onTrackChange(t) {
   mediaSession(t); tint(t);
   if (el.lyricsModal.classList.contains("active")) loadLyrics(t);
-  clearTimeout(onTrackChange.pf);
-  onTrackChange.pf = setTimeout(() => { // warm the next stream so skips are instant
-    const q = state.queue, i = q.findIndex(x => x.videoId === t.videoId), n = q[(i + 1) % q.length];
-    if (n && n.videoId !== t.videoId) fetch(`${API}/api/prefetch/${n.videoId}`).catch(() => {});
-  }, 4000);
 }
 function mediaSession(t) {
   if (!("mediaSession" in navigator)) return;
