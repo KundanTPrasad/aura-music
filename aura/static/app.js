@@ -273,6 +273,81 @@ function syncLikes() {
   el.heroSaveBtn?.classList.toggle("active", !!heroLiked);
 }
 
+// ───────── Hybrid YouTube & HTML5 Audio Engine ─────────
+let ytPlayer = null;
+let ytReady = false;
+let ytTicker = null;
+
+window.onYouTubeIframeAPIReady = function() {
+  try {
+    ytPlayer = new YT.Player("ytAudioPlayer", {
+      height: "1",
+      width: "1",
+      playerVars: {
+        autoplay: 1,
+        controls: 0,
+        disablekb: 1,
+        fs: 0,
+        playsinline: 1,
+        rel: 0
+      },
+      events: {
+        onReady: () => {
+          ytReady = true;
+          try { ytPlayer.setVolume(Math.round(state.volume * 100)); } catch (_) {}
+        },
+        onStateChange: (e) => {
+          if (e.data === 1) { // PLAYING
+            state.errors = 0;
+            updatePlayIcons(true);
+            startYtTicker();
+          } else if (e.data === 2) { // PAUSED
+            updatePlayIcons(false);
+          } else if (e.data === 0) { // ENDED
+            updatePlayIcons(false);
+            step(1, true);
+          }
+        },
+        onError: (err) => {
+          console.warn("YouTube player code:", err.data);
+          if (++state.errors <= 2) {
+            toast("Track unavailable. Skipping…", "alert-circle");
+            setTimeout(() => step(1, true), 800);
+          }
+        }
+      }
+    });
+  } catch (err) {
+    console.warn("YouTube player init error:", err);
+  }
+};
+
+function startYtTicker() {
+  clearInterval(ytTicker);
+  ytTicker = setInterval(() => {
+    if (!ytReady || !ytPlayer || typeof ytPlayer.getCurrentTime !== "function") return;
+    try {
+      const pState = ytPlayer.getPlayerState?.();
+      if (pState !== 1) return;
+      const c = ytPlayer.getCurrentTime() || 0;
+      const d = ytPlayer.getDuration() || state.current?.duration || 0;
+      if (!state.dragging) {
+        setFill(d ? (c / d) * 100 : 0);
+        el.playerCurrentTime.textContent = fmt(c);
+        highlightLyric(c);
+      }
+      el.playerTotalTime.textContent = fmt(d);
+    } catch (_) {}
+  }, 250);
+}
+
+function isAudioPlaying() {
+  if (ytReady && ytPlayer && typeof ytPlayer.getPlayerState === "function") {
+    return ytPlayer.getPlayerState() === 1;
+  }
+  return !audio.paused && !audio.ended;
+}
+
 // ───────── Hero UI ─────────
 function updateHeroPlayBtn() {
   if (!el.heroPlayBtn) return;
@@ -281,7 +356,7 @@ function updateHeroPlayBtn() {
     icons();
     return;
   }
-  const on = !audio.paused && !audio.ended;
+  const on = isAudioPlaying();
   el.heroPlayBtn.innerHTML = on
     ? `<i data-lucide="pause" class="fill-current"></i><span>Pause</span>`
     : `<i data-lucide="play" class="fill-current"></i><span>Resume</span>`;
@@ -316,11 +391,11 @@ function updatePlayerUI() {
   el.playerTotalTime.textContent = fmt(audio.duration || t.duration);
   el.lyricsTrackTitle.textContent = t.title; el.lyricsTrackArtist.textContent = t.artist;
   document.title = `${t.title} · ${t.artist}`;
-  updateHero(t, !audio.paused && !audio.ended);
+  updateHero(t, isAudioPlaying());
   syncLikes();
 }
-function updatePlayIcons() {
-  const on = !audio.paused && !audio.ended;
+function updatePlayIcons(forceState) {
+  const on = typeof forceState === "boolean" ? forceState : isAudioPlaying();
   el.playerDock.classList.toggle("is-playing", on);
   $(".play-icon").classList.toggle("hide", on); $(".pause-icon").classList.toggle("hide", !on);
   if ("mediaSession" in navigator) navigator.mediaSession.playbackState = on ? "playing" : "paused";
@@ -337,7 +412,11 @@ function updateTime() {
   setFill(d ? c / d * 100 : 0); el.playerCurrentTime.textContent = fmt(c); highlightLyric(c);
 }
 function setVolume(v, save = true) {
-  state.volume = clamp(v, 0, 1); state.muted = state.volume === 0 ? true : false; audio.volume = state.muted ? 0 : state.volume;
+  state.volume = clamp(v, 0, 1); state.muted = state.volume === 0;
+  audio.volume = state.muted ? 0 : state.volume;
+  if (ytReady && ytPlayer && typeof ytPlayer.setVolume === "function") {
+    try { ytPlayer.setVolume(state.muted ? 0 : Math.round(state.volume * 100)); } catch (_) {}
+  }
   el.volumeSliderFill.style.width = (state.muted ? 0 : state.volume * 100) + "%";
   el.volumeSliderBar.setAttribute("aria-valuenow", Math.round(state.volume * 100));
   el.playerVolumeBtn.innerHTML = `<i data-lucide="${state.muted ? "volume-x" : state.volume < .4 ? "volume-1" : "volume-2"}"></i>`; icons();
@@ -345,7 +424,12 @@ function setVolume(v, save = true) {
 }
 function toggleMute() {
   if (!state.muted && !state.volume) state.volume = .5;
-  state.muted = !state.muted; audio.volume = state.muted ? 0 : (state.volume || .5);
+  state.muted = !state.muted;
+  const vol = state.muted ? 0 : (state.volume || .5);
+  audio.volume = vol;
+  if (ytReady && ytPlayer && typeof ytPlayer.setVolume === "function") {
+    try { ytPlayer.setVolume(Math.round(vol * 100)); } catch (_) {}
+  }
   el.volumeSliderFill.style.width = (state.muted ? 0 : state.volume * 100) + "%";
   el.playerVolumeBtn.innerHTML = `<i data-lucide="${state.muted ? "volume-x" : "volume-2"}"></i>`; icons();
 }
@@ -365,9 +449,29 @@ function playTrack(t, list, back = false) {
   if (list) state.queue = [...list]; else if (!state.queue.some(x => x.videoId === t.videoId)) state.queue.push(t);
   if (!back && state.current && state.current.videoId !== t.videoId) state.past = [...state.past.slice(-49), state.current];
   state.current = t; state.errors = 0;
-  audio.src = `${API}/api/stream/${t.videoId}`; el.progressBarBuffered.style.width = "0%"; setFill(0);
-  connectAnalyser();
-  audio.play().catch(err => { if (err.name !== "AbortError") toast("Press play to start audio", "play"); });
+
+  // Primary playback engine: Direct browser YouTube stream (0ms, no 502, no datacenter block)
+  if (ytReady && ytPlayer && typeof ytPlayer.loadVideoById === "function") {
+    try {
+      audio.pause();
+      audio.src = "";
+      ytPlayer.loadVideoById(t.videoId);
+      ytPlayer.setVolume(Math.round(state.volume * 100));
+      ytPlayer.playVideo();
+      startYtTicker();
+    } catch (e) {
+      console.warn("YT load failed, falling back to proxy:", e);
+      audio.src = `${API}/api/stream/${t.videoId}`;
+      audio.play().catch(() => {});
+    }
+  } else {
+    audio.src = `${API}/api/stream/${t.videoId}`;
+    el.progressBarBuffered.style.width = "0%";
+    setFill(0);
+    connectAnalyser();
+    audio.play().catch(err => { if (err.name !== "AbortError") toast("Press play to start audio", "play"); });
+  }
+
   state.history = [t, ...state.history.filter(x => x.videoId !== t.videoId)].slice(0, 50);
   store.set("history", state.history); store.set("current", t); store.set("queue", state.queue.slice(0, 100));
   if (fbDb && state.user) {
@@ -379,22 +483,51 @@ function playTrack(t, list, back = false) {
 }
 function togglePlay() {
   if (!state.current) return state.tracks[0] && playTrack(state.tracks[0], state.tracks);
+  if (ytReady && ytPlayer && typeof ytPlayer.getPlayerState === "function") {
+    try {
+      const s = ytPlayer.getPlayerState();
+      if (s === 1) ytPlayer.pauseVideo();
+      else ytPlayer.playVideo();
+      return;
+    } catch (_) {}
+  }
   if (!audio.src) return playTrack(state.current);
   if (audio.paused) { connectAnalyser(); audio.play().catch(() => {}); } else audio.pause();
 }
 function step(dir, auto = false) {
   const q = state.queue; if (!q.length) return;
-  if (auto && state.repeat === "one") { audio.currentTime = 0; audio.play(); return; }
+  if (auto && state.repeat === "one") {
+    if (ytReady && ytPlayer && typeof ytPlayer.seekTo === "function") {
+      ytPlayer.seekTo(0, true);
+      ytPlayer.playVideo();
+      return;
+    }
+    audio.currentTime = 0; audio.play(); return;
+  }
   let i = q.findIndex(t => t.videoId === state.current?.videoId);
   if (dir < 0) {
-    if (audio.currentTime > 3) { audio.currentTime = 0; return; }
+    const curTime = (ytReady && ytPlayer && typeof ytPlayer.getCurrentTime === "function") ? ytPlayer.getCurrentTime() : audio.currentTime;
+    if (curTime > 3) {
+      if (ytReady && ytPlayer && typeof ytPlayer.seekTo === "function") { ytPlayer.seekTo(0, true); return; }
+      audio.currentTime = 0; return;
+    }
     const p = state.past.pop(); if (p) return playTrack(p, null, true);
     i = (i - 1 + q.length) % q.length;
   } else if (state.shuffle && q.length > 1) { let n; do n = Math.floor(Math.random() * q.length); while (n === i); i = n; }
   else { i++; if (i >= q.length) { if (auto && state.repeat === "off") return; i = 0; } }
   playTrack(q[i], null, dir < 0);
 }
-function seekTo(frac) { const d = audio.duration || state.current?.duration; if (d) audio.currentTime = clamp(frac, 0, 1) * d; }
+function seekTo(frac) {
+  if (ytReady && ytPlayer && typeof ytPlayer.seekTo === "function") {
+    try {
+      const d = ytPlayer.getDuration() || state.current?.duration || 0;
+      if (d) ytPlayer.seekTo(clamp(frac, 0, 1) * d, true);
+      return;
+    } catch (_) {}
+  }
+  const d = audio.duration || state.current?.duration;
+  if (d) audio.currentTime = clamp(frac, 0, 1) * d;
+}
 function toggleLike(t) {
   if (!t) return;
   const had = isLiked(t.videoId);
@@ -560,8 +693,19 @@ function startVisualizers() {
   (function loop(now) {
     requestAnimationFrame(loop); if (document.hidden) return;
     frames++; if (now - t0 > 1000) { el.fpsDisplay.textContent = frames + " FPS"; frames = 0; t0 = now; }
-    if (analyser && !audio.paused) analyser.getByteFrequencyData(data);
-    else for (let i = 0; i < 64; i++) data[i] = reduceMotion ? 20 : Math.sin(now * .003 + i * .2) * 15 + 20;
+    if (analyser && !audio.paused) {
+      analyser.getByteFrequencyData(data);
+    } else if (isAudioPlaying()) {
+      const t = now * 0.005;
+      for (let i = 0; i < 64; i++) {
+        const bass = i < 16 ? Math.sin(t * 3.2 + i * 0.3) * 70 + 95 : 0;
+        const mid = i >= 12 && i < 40 ? Math.sin(t * 5.1 + i * 0.4) * 50 + 65 : 0;
+        const treb = i >= 35 ? Math.sin(t * 7.4 + i * 0.5) * 35 + 40 : 0;
+        data[i] = Math.max(15, Math.min(255, bass + mid + treb + Math.sin(now * 0.02 + i) * 15));
+      }
+    } else {
+      for (let i = 0; i < 64; i++) data[i] = reduceMotion ? 20 : Math.sin(now * .003 + i * .2) * 15 + 20;
+    }
     hc.clearRect(0, 0, hero.width, hero.height); const bw = hero.width / 64;
     for (let i = 0; i < 64; i++) {
       const h = data[i] / 255 * (hero.height - 20) + 4;
@@ -588,7 +732,11 @@ const actions = {
   like(t) { toggleLike(findTrack(t.dataset.id)); },
   queue(t) { addToQueue(findTrack(t.dataset.id)); },
   query(t) { runQuery(t.dataset.q); },
-  lyric(t) { audio.currentTime = +t.dataset.t; },
+  lyric(t) {
+    const sec = +t.dataset.t;
+    if (ytReady && ytPlayer && typeof ytPlayer.seekTo === "function") ytPlayer.seekTo(sec, true);
+    else audio.currentTime = sec;
+  },
   follow(t) {
     const id = t.dataset.id, a = ARTISTS.find(x => x.id === id);
     state.following = state.following.includes(id) ? state.following.filter(x => x !== id) : [...state.following, id];
@@ -687,8 +835,18 @@ function bind() {
     const onBtn = e.target.closest?.("button,a,[role=slider]");
     switch (e.code) {
       case "Space": if (onBtn) return; e.preventDefault(); togglePlay(); break;
-      case "ArrowRight": e.shiftKey ? step(1) : (audio.currentTime += 5); break;
-      case "ArrowLeft": e.shiftKey ? step(-1) : (audio.currentTime = Math.max(0, audio.currentTime - 5)); break;
+      case "ArrowRight": {
+        if (e.shiftKey) { step(1); }
+        else if (ytReady && ytPlayer && typeof ytPlayer.getCurrentTime === "function") { ytPlayer.seekTo(ytPlayer.getCurrentTime() + 5, true); }
+        else { audio.currentTime += 5; }
+        break;
+      }
+      case "ArrowLeft": {
+        if (e.shiftKey) { step(-1); }
+        else if (ytReady && ytPlayer && typeof ytPlayer.getCurrentTime === "function") { ytPlayer.seekTo(Math.max(0, ytPlayer.getCurrentTime() - 5), true); }
+        else { audio.currentTime = Math.max(0, audio.currentTime - 5); }
+        break;
+      }
       case "ArrowUp": e.preventDefault(); setVolume(state.volume + .05); break;
       case "ArrowDown": e.preventDefault(); setVolume(state.volume - .05); break;
       case "KeyM": toggleMute(); break; case "KeyS": el.playerShuffleBtn.click(); break; case "KeyR": el.playerRepeatBtn.click(); break;
