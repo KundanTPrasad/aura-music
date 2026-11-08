@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="referrer" content="no-referrer">
+  <title>AURA // Glass Audio</title>
+  <meta name="description" content="Glassmorphic music streaming with realtime visualizers, synced lyrics and a live queue.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%2300f0ff'/><stop offset='.5' stop-color='%238b5cf6'/><stop offset='1' stop-color='%23ec4899'/></linearGradient></defs><circle cx='16' cy='16' r='14' fill='url(%23g)'/><circle cx='16' cy='16' r='4' fill='%23000'/></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="sr-only" href="#mainContent">Skip to content</a>
+  <div class="ambient-glow orb-1" id="orb1"></div>
+  <div class="ambient-glow orb-2" id="orb2"></div>
+  <div class="ambient-glow orb-3" id="orb3"></div>
+  <div class="ambient-noise"></div>
+
+  <div class="app-layout">
+    <aside class="glass-sidebar" id="sidebar" aria-label="Primary">
+      <div class="sidebar-header">
+        <div class="brand-logo"><div class="logo-orb"><i data-lucide="disc-3" class="spin-slow"></i></div><span class="brand-title">Aura<span>.WAV</span></span></div>
+        <button class="icon-btn mobile-menu-close" id="closeSidebarBtn" aria-label="Close menu"><i data-lucide="x"></i></button>
+      </div>
+      <nav class="nav-section" aria-label="Discover">
+        <span class="nav-label">DISCOVER</span>
+        <ul class="nav-list">
+          <li class="nav-item active" data-tab="home"><a href="#home"><i data-lucide="compass"></i><span>Explore</span></a><span class="nav-pill">HOT</span></li>
+          <li class="nav-item" data-tab="charts"><a href="#charts"><i data-lucide="trending-up"></i><span>Top Charts</span></a></li>
+          <li class="nav-item" data-tab="genres"><a href="#genres"><i data-lucide="layers"></i><span>Moods</span></a></li>
+          <li class="nav-item" data-tab="radio"><a href="#radio"><i data-lucide="radio"></i><span>Radio</span></a><span class="live-dot"></span></li>
+        </ul>
+      </nav>
+      <nav class="nav-section" aria-label="Library">
+        <span class="nav-label">YOUR LIBRARY</span>
+        <ul class="nav-list">
+          <li class="nav-item" data-tab="library"><a href="#library"><i data-lucide="library"></i><span>Playlists</span></a></li>
+          <li class="nav-item" data-tab="favorites"><a href="#favorites"><i data-lucide="heart"></i><span>Liked Songs</span></a><span class="nav-count" id="likedCountBadge">0</span></li>
+          <li class="nav-item" data-tab="artists"><a href="#artists"><i data-lucide="mic-2"></i><span>Artists</span></a></li>
+          <li class="nav-item" data-tab="history"><a href="#history"><i data-lucide="history"></i><span>Recent Activity</span></a></li>
+        </ul>
+      </nav>
+      <div class="sidebar-vip-card glass-panel">
+        <div class="vip-glow"></div>
+        <div class="vip-header"><i data-lucide="sparkles" class="vip-icon"></i><span class="vip-badge">AURA PRO</span></div>
+        <p class="vip-desc">Unlock 24-bit lossless audio and the realtime 3D visualizer.</p>
+        <button class="glass-btn btn-primary-gradient w-100">Upgrade free</button>
+      </div>
+    </aside>
+
+    <div class="main-container">
+      <header class="glass-topbar" id="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn mobile-menu-toggle" id="openSidebarBtn" aria-label="Open menu"><i data-lucide="menu"></i></button>
+          <div class="glass-search-wrapper" id="searchWrapper" role="search">
+            <i data-lucide="search" class="search-icon"></i>
+            <input type="search" id="globalSearchInput" placeholder="Search tracks, artists, moods…" autocomplete="off" spellcheck="false" aria-label="Search" role="combobox" aria-expanded="false" aria-controls="searchDropdownPanel">
+            <kbd class="search-shortcut hide-mobile">/</kbd>
+            <button class="clear-search-btn hide" id="clearSearchBtn" aria-label="Clear search"><i data-lucide="x"></i></button>
+            <div class="search-dropdown-panel hide" id="searchDropdownPanel" role="listbox">
+              <div class="search-dropdown-header">
+                <div class="search-nav-hint"><span class="key-cap">↑</span><span class="key-cap">↓</span><span>Navigate</span></div>
+                <div class="search-action-hint"><span class="key-cap">Enter</span><span>Select</span></div>
+              </div>
+              <div class="search-suggestions-list" id="searchSuggestionsList"></div>
+              <div class="search-songs-list" id="searchSongsList"></div>
+            </div>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <button class="glass-chip-btn" id="toggleVisualizerMode" aria-label="Change visualizer style"><i data-lucide="activity"></i><span class="hide-mobile">Visualizer: <strong id="visModeLabel">Waves</strong></span></button>
+          <div class="badge-hifi hide-mobile"><span class="dot-green"></span><span>Stream HQ</span></div>
+          <div class="user-auth-container" id="userAuthContainer">
+            <button class="glass-chip-btn btn-google-login" id="googleLoginBtn" aria-label="Sign in with Google">
+              <svg class="google-icon" viewBox="0 0 24 24" width="16" height="16">
+                <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
+                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
+              </svg>
+              <span>Sign in</span>
+            </button>
+            <div class="user-profile-glass hide" id="userProfileGlass" tabindex="0">
+              <img src="" alt="" class="user-avatar" id="userAvatar">
+              <div class="user-meta hide-mobile">
+                <span class="user-name" id="userName">User</span>
+                <span class="user-tier" id="userTier">Synced</span>
+              </div>
+              <button class="icon-btn-mini btn-signout" id="signOutBtn" title="Sign out" aria-label="Sign out">
+                <i data-lucide="log-out"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main class="page-content" id="mainContent" tabindex="-1">
+        <section class="tab-pane active" id="tab-home">
+          <div class="hero-glass-banner" id="heroBanner">
+            <div class="hero-bg-art" id="heroBgArt"></div>
+            <div class="hero-glass-overlay"></div>
+            <div class="hero-content">
+              <div class="hero-tags"><span class="glass-tag gold" id="heroTag"><i data-lucide="flame"></i> Featured spotlight</span><span class="glass-tag">YouTube Music</span></div>
+              <h1 class="hero-title" id="heroTitle">Tuning in…</h1>
+              <p class="hero-subtitle" id="heroSubtitle">Loading today’s top track</p>
+              <p class="hero-description" id="heroDescription">Stream any song with realtime spectrum, synced lyrics and a queue you control.</p>
+              <div class="hero-actions">
+                <button class="glass-btn btn-primary-gradient" id="heroPlayBtn"><i data-lucide="play" class="fill-current"></i><span>Play spotlight</span></button>
+                <button class="glass-btn btn-secondary-glass" id="heroSaveBtn"><i data-lucide="heart"></i><span>Like song</span></button>
+                <button class="glass-btn btn-icon-glass" id="heroShareBtn" aria-label="Copy link"><i data-lucide="share-2"></i></button>
+              </div>
+            </div>
+            <div class="hero-visualizer-container hide-mobile">
+              <canvas id="heroVisualizerCanvas" width="380" height="140" aria-hidden="true"></canvas>
+              <div class="visualizer-legend"><span>REALTIME SPECTRUM</span><span class="fps-counter" id="fpsDisplay">60 FPS</span></div>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-header"><h2 class="section-title"><i data-lucide="sparkle"></i> <span id="jumpTitle">Jump back in</span></h2><span class="section-hint">Picked for your session</span></div>
+            <div class="quick-jump-grid" id="quickJumpGrid"></div>
+          </div>
+
+          <div class="section-block dual-layout">
+            <div class="column-primary">
+              <div class="section-header">
+                <div><h2 class="section-title"><i data-lucide="bar-chart-2"></i> Trending now</h2><p class="section-sub">Most streamed this week</p></div>
+              </div>
+              <div class="glass-track-table-container">
+                <table class="glass-track-table">
+                  <thead><tr><th class="th-num">#</th><th class="th-track">Title</th><th class="th-album hide-mobile">Album</th><th class="th-plays hide-mobile">Length</th><th class="th-time"><i data-lucide="clock" class="th-icon"></i></th><th class="th-action"></th></tr></thead>
+                  <tbody id="trendingTracklist"></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="column-secondary">
+              <div class="section-header"><h2 class="section-title"><i data-lucide="radio"></i> Aura frequency</h2></div>
+              <div class="mood-frequency-card glass-panel">
+                <div class="frequency-art-wrapper">
+                  <img src="https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=600&q=80" alt="" class="freq-img">
+                  <div class="freq-badge-live">LIVE CURATION</div>
+                  <button class="floating-play-trigger" data-act="query" data-q="Prism synthwave ambient" aria-label="Play Prism Synthetics"><i data-lucide="play" class="fill-current"></i></button>
+                </div>
+                <h3 class="freq-title">Prism Synthetics Vol. 4</h3>
+                <p class="freq-desc">Binaural pacing for long focus sessions.</p>
+                <div class="frequency-stats"><span><i data-lucide="users"></i> 34,290 listening</span><span><i data-lucide="zap"></i> 132 BPM</span></div>
+                <div class="station-tags"><span class="station-tag">#CyberAmbient</span><span class="station-tag">#Synthwave</span><span class="station-tag">#Focus</span></div>
+              </div>
+              <div class="mini-artist-list-card glass-panel mt-4">
+                <h3 class="mini-card-title"><i data-lucide="award"></i> Featured creators</h3>
+                <div class="mini-artists" id="miniArtistsList"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-header flex-between">
+              <div><h2 class="section-title"><i data-lucide="disc"></i> Curated soundscapes</h2><p class="section-sub">Sound design for deep flow</p></div>
+              <div class="carousel-arrows"><button class="arrow-btn" id="playlistScrollLeft" aria-label="Scroll left"><i data-lucide="chevron-left"></i></button><button class="arrow-btn" id="playlistScrollRight" aria-label="Scroll right"><i data-lucide="chevron-right"></i></button></div>
+            </div>
+            <div class="glass-card-slider" id="playlistsSlider"></div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-header"><h2 class="section-title"><i data-lucide="layers"></i> Sonic dimensions</h2></div>
+            <div class="genre-grid" id="genreGrid"></div>
+          </div>
+        </section>
+
+        <section class="tab-pane" id="tab-charts">
+          <div class="charts-hero glass-panel"><span class="glass-tag gold"><i data-lucide="trophy"></i> Top 30</span><h1 class="charts-title">Global charts</h1><p>Refreshed every 30 minutes.</p></div>
+          <div class="glass-track-table-container mt-4"><table class="glass-track-table">
+            <thead><tr><th class="th-num">Rank</th><th class="th-track">Track</th><th class="th-album">Album</th><th class="th-plays">Trend</th><th class="th-time">Time</th><th class="th-action"></th></tr></thead>
+            <tbody id="chartsFullTracklist"></tbody></table></div>
+        </section>
+
+        <section class="tab-pane" id="tab-genres">
+          <div class="section-header mb-4"><div><h1 class="page-main-heading">Moods &amp; dimensions</h1><p class="section-sub">Pick a state of mind</p></div></div>
+          <div class="mood-category-grid" id="fullMoodCategoryGrid"></div>
+        </section>
+
+        <section class="tab-pane" id="tab-radio">
+          <div class="radio-banner glass-panel"><div class="radio-badge"><span class="live-dot"></span> ALWAYS ON</div><h2>Aura stations</h2><p>Endless mixes built from live search.</p></div>
+          <div class="radio-stations-grid mt-4" id="radioStationsGrid"></div>
+        </section>
+
+        <section class="tab-pane" id="tab-library">
+          <div class="library-header glass-panel">
+            <div class="library-summary"><h2>Your sound sanctum</h2><p>Playlists, liked tracks and recent plays.</p>
+              <div class="library-stats"><span class="stat-pill"><i data-lucide="heart"></i> <strong id="libTrackCount">0</strong> liked</span><span class="stat-pill"><i data-lucide="history"></i> <strong id="libHistoryCount">0</strong> recent</span></div></div>
+          </div>
+          <div class="library-tabs-nav mt-4" role="tablist">
+            <button class="lib-tab active" data-subtab="all" role="tab">Playlists</button>
+            <button class="lib-tab" data-subtab="liked" role="tab">Favorites</button>
+            <button class="lib-tab" data-subtab="recent" role="tab">Recently played</button>
+          </div>
+          <div class="library-content-container mt-4" id="libraryContentArea"></div>
+        </section>
+
+        <section class="tab-pane" id="tab-favorites">
+          <div class="favorites-hero glass-panel">
+            <div class="fav-icon-large"><i data-lucide="heart" class="fill-pink"></i></div>
+            <div class="fav-details"><span class="glass-tag">PLAYLIST</span><h1>Liked songs</h1><p><span id="favTrackCountDisplay">0 songs</span></p>
+              <div class="fav-actions mt-4"><button class="glass-btn btn-primary-gradient" id="playLikedSongsBtn"><i data-lucide="play" class="fill-current"></i> Play all</button><button class="glass-btn btn-icon-glass" id="shuffleLikedBtn" aria-label="Shuffle liked"><i data-lucide="shuffle"></i></button></div></div>
+          </div>
+          <div class="glass-track-table-container mt-4"><table class="glass-track-table">
+            <thead><tr><th class="th-num">#</th><th class="th-track">Title</th><th class="th-album">Album</th><th class="th-time">Time</th><th class="th-action"></th></tr></thead>
+            <tbody id="likedSongsTracklist"></tbody></table></div>
+        </section>
+
+        <section class="tab-pane" id="tab-artists">
+          <div class="section-header mb-4"><div><h1 class="page-main-heading">Artists</h1><p class="section-sub">Follow the sounds you love</p></div></div>
+          <div class="artists-grid-page" id="artistsFullGrid"></div>
+        </section>
+
+        <section class="tab-pane" id="tab-history">
+          <div class="section-header mb-4"><div><h1 class="page-main-heading">Listening history</h1><p class="section-sub">Your last 50 plays</p></div><button class="glass-chip-btn" id="clearHistoryBtn">Clear</button></div>
+          <div class="history-list-wrapper glass-panel" id="historyListContainer"></div>
+        </section>
+      </main>
+    </div>
+
+    <aside class="glass-queue-drawer" id="queueDrawer" aria-label="Play queue">
+      <div class="queue-drawer-header">
+        <div class="queue-title-wrap"><i data-lucide="list-music"></i><h3>Play queue</h3><span class="badge-count" id="queueCount">0 tracks</span></div>
+        <div class="queue-actions"><button class="icon-btn-mini" id="clearQueueBtn" aria-label="Clear queue"><i data-lucide="trash-2"></i></button><button class="icon-btn-mini" id="closeQueueBtn" aria-label="Close queue"><i data-lucide="x"></i></button></div>
+      </div>
+      <div class="queue-now-playing"><span class="queue-label">NOW PLAYING</span><div class="queue-track-row" id="queueCurrentItem"></div></div>
+      <div class="queue-upcoming">
+        <div class="queue-subtitle-row"><span>NEXT UP</span><button class="btn-text-link" id="shuffleQueueBtn"><i data-lucide="shuffle"></i> Shuffle</button></div>
+        <div class="queue-list" id="queueListItems"></div>
+      </div>
+    </aside>
+
+    <div class="glass-lyrics-modal" id="lyricsModal" role="dialog" aria-modal="true" aria-labelledby="lyricsTrackTitle">
+      <div class="lyrics-modal-backdrop" id="lyricsBackdrop"></div>
+      <div class="lyrics-modal-box glass-panel-heavy">
+        <div class="lyrics-header">
+          <div class="lyrics-track-info"><h3 id="lyricsTrackTitle">Nothing playing</h3><p id="lyricsTrackArtist"></p></div>
+          <div class="lyrics-mode-toggles">
+            <button class="glass-chip-btn active" id="tabLyricsMode">Lyrics</button>
+            <button class="glass-chip-btn" id="tabVisualizerFullMode">Visualizer</button>
+            <button class="icon-btn" id="closeLyricsBtn" aria-label="Close"><i data-lucide="x"></i></button>
+          </div>
+        </div>
+        <div class="lyrics-body" id="lyricsBodyContent"><div class="lyrics-stream" id="lyricsLinesContainer"></div></div>
+        <div class="visualizer-full-body hide" id="visualizerFullBody">
+          <canvas id="largeVisualizerCanvas" aria-hidden="true"></canvas>
+          <div class="audio-fx-controls">
+            <button class="fx-btn active" data-fx="ambient">Ambient glow</button>
+            <button class="fx-btn" data-fx="spectrum">Bars</button>
+            <button class="fx-btn" data-fx="particles">Stardust</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="glass-player-dock" id="playerDock">
+    <div class="player-glow-accent"></div>
+    <div class="player-track-meta">
+      <div class="player-cover-wrap" id="playerCoverWrapper">
+        <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Crect fill='%23161822' width='60' height='60'/%3E%3C/svg%3E" alt="" id="playerTrackThumb" class="player-thumb">
+        <div class="playing-equalizer-bars"><span></span><span></span><span></span><span></span></div>
+      </div>
+      <div class="player-text-details">
+        <div class="player-title-row"><span class="player-track-name" id="playerTrackName">Pick a song</span></div>
+        <span class="player-track-artist" id="playerTrackArtist">Search or choose from Explore</span>
+      </div>
+      <button class="icon-btn-like" id="playerLikeBtn" aria-label="Like song" aria-pressed="false"><i data-lucide="heart"></i></button>
+    </div>
+
+    <div class="player-center-controls">
+      <div class="player-buttons-row">
+        <button class="control-btn" id="playerShuffleBtn" aria-label="Shuffle" aria-pressed="false" title="Shuffle (S)"><i data-lucide="shuffle"></i></button>
+        <button class="control-btn" id="playerPrevBtn" aria-label="Previous" title="Previous (Shift+←)"><i data-lucide="skip-back"></i></button>
+        <button class="master-play-btn" id="playerMasterPlayBtn" aria-label="Play or pause" title="Play/Pause (Space)"><i data-lucide="play" class="play-icon fill-current"></i><i data-lucide="pause" class="pause-icon fill-current hide"></i></button>
+        <button class="control-btn" id="playerNextBtn" aria-label="Next" title="Next (Shift+→)"><i data-lucide="skip-forward"></i></button>
+        <button class="control-btn" id="playerRepeatBtn" aria-label="Repeat" title="Repeat (R)"><i data-lucide="repeat"></i></button>
+      </div>
+      <div class="player-scrubber-row">
+        <span class="time-stamp" id="playerCurrentTime">0:00</span>
+        <div class="progress-bar-container" id="progressBarContainer" role="slider" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div class="progress-bar-buffered" id="progressBarBuffered"></div>
+          <div class="progress-bar-fill" id="progressBarFill"><span class="progress-thumb"></span></div>
+          <div class="seek-preview-tooltip" id="seekPreview">0:00</div>
+        </div>
+        <span class="time-stamp" id="playerTotalTime">0:00</span>
+      </div>
+    </div>
+
+    <div class="player-extras">
+      <button class="icon-btn-extra" id="toggleLyricsBtn" aria-label="Lyrics and visualizer" title="Lyrics (L)"><i data-lucide="mic"></i></button>
+      <button class="icon-btn-extra relative-btn" id="toggleQueueBtn" aria-label="Queue" title="Queue (Q)"><i data-lucide="list-music"></i><span class="dock-queue-badge" id="dockQueueBadge">0</span></button>
+      <div class="player-volume-wrap">
+        <button class="icon-btn-extra" id="playerVolumeBtn" aria-label="Mute" title="Mute (M)"><i data-lucide="volume-2"></i></button>
+        <div class="volume-slider-bar" id="volumeSliderBar" role="slider" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="75"><div class="volume-slider-fill" id="volumeSliderFill"><span class="volume-slider-thumb"></span></div></div>
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast-container" id="toastContainer" aria-live="polite" aria-atomic="false"></div>
+  <audio id="audioSource" preload="none" crossorigin="anonymous"></audio>
+  <noscript>AURA needs JavaScript to play music.</noscript>
+</body>
+</html>
