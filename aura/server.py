@@ -115,14 +115,106 @@ def format_tracks(raw):
     return out
 
 
+DEFAULT_TRENDING = [
+    {"videoId": "AJtDXIazrMo", "title": "Love Me Like You Do (From \"Fifty Shades Of Grey\")", "artist": "Ellie Goulding", "album": "Fifty Shades Of Grey", "duration": 253, "durationText": "4:13", "cover": "https://i.ytimg.com/vi/AJtDXIazrMo/hqdefault.jpg", "isExplicit": False},
+    {"videoId": "KUpwupYjfqw", "title": "Tere Hawaale", "artist": "Pritam, Arijit Singh, Shilpa Rao", "album": "Laal Singh Chaddha", "duration": 346, "durationText": "5:46", "cover": "https://i.ytimg.com/vi/KUpwupYjfqw/hqdefault.jpg", "isExplicit": False},
+    {"videoId": "JGwWNGJdvx8", "title": "Shape of You", "artist": "Ed Sheeran", "album": "÷ (Divide)", "duration": 233, "durationText": "3:53", "cover": "https://i.ytimg.com/vi/JGwWNGJdvx8/hqdefault.jpg", "isExplicit": False},
+    {"videoId": "BddP6PYo2gs", "title": "Kesariya", "artist": "Pritam, Arijit Singh, Amitabh Bhattacharya", "album": "Brahmastra", "duration": 268, "durationText": "4:28", "cover": "https://i.ytimg.com/vi/BddP6PYo2gs/hqdefault.jpg", "isExplicit": False},
+    {"videoId": "4NRXx6U8ABQ", "title": "Blinding Lights", "artist": "The Weeknd", "album": "After Hours", "duration": 200, "durationText": "3:20", "cover": "https://i.ytimg.com/vi/4NRXx6U8ABQ/hqdefault.jpg", "isExplicit": False},
+    {"videoId": "YaEG2aWJnZ8", "title": "Unstoppable", "artist": "Sia", "album": "This Is Acting", "duration": 217, "durationText": "3:37", "cover": "https://i.ytimg.com/vi/YaEG2aWJnZ8/hqdefault.jpg", "isExplicit": False},
+    {"videoId": "VAdGW7QDJUI", "title": "Chaleya", "artist": "Anirudh Ravichander, Arijit Singh, Shilpa Rao", "album": "Jawan", "duration": 200, "durationText": "3:20", "cover": "https://i.ytimg.com/vi/VAdGW7QDJUI/hqdefault.jpg", "isExplicit": False},
+    {"videoId": "TUVcZfQe-Kw", "title": "Levitating", "artist": "Dua Lipa", "album": "Future Nostalgia", "duration": 203, "durationText": "3:23", "cover": "https://i.ytimg.com/vi/TUVcZfQe-Kw/hqdefault.jpg", "isExplicit": False},
+    {"videoId": "ElZfdU54Cp8", "title": "Apna Bana Le", "artist": "Arijit Singh, Sachin-Jigar", "album": "Bhediya", "duration": 261, "durationText": "4:21", "cover": "https://i.ytimg.com/vi/ElZfdU54Cp8/hqdefault.jpg", "isExplicit": False},
+    {"videoId": "Umqb9KENgmk", "title": "Tum Hi Ho", "artist": "Arijit Singh, Mithoon", "album": "Aashiqui 2", "duration": 262, "durationText": "4:22", "cover": "https://i.ytimg.com/vi/Umqb9KENgmk/hqdefault.jpg", "isExplicit": False},
+    {"videoId": "7wtfhZwyrcc", "title": "Believer", "artist": "Imagine Dragons", "album": "Evolve", "duration": 204, "durationText": "3:24", "cover": "https://i.ytimg.com/vi/7wtfhZwyrcc/hqdefault.jpg", "isExplicit": False},
+    {"videoId": "syFZfO_wfMQ", "title": "Night Changes", "artist": "One Direction", "album": "FOUR", "duration": 226, "durationText": "3:46", "cover": "https://i.ytimg.com/vi/syFZfO_wfMQ/hqdefault.jpg", "isExplicit": False},
+    {"videoId": "2v8v10ZMCqQ", "title": "Pehle Bhi Main", "artist": "Vishal Mishra, Raj Shekhar", "album": "ANIMAL", "duration": 250, "durationText": "4:10", "cover": "https://i.ytimg.com/vi/2v8v10ZMCqQ/hqdefault.jpg", "isExplicit": False},
+    {"videoId": "RLzC55ai0eo", "title": "Heeriye", "artist": "Jasleen Royal, Arijit Singh, Dulquer Salmaan", "album": "Heeriye", "duration": 194, "durationText": "3:14", "cover": "https://i.ytimg.com/vi/RLzC55ai0eo/hqdefault.jpg", "isExplicit": False},
+    {"videoId": "dqt8Z1k0oWQ", "title": "Starboy", "artist": "The Weeknd ft. Daft Punk", "album": "Starboy", "duration": 230, "durationText": "3:50", "cover": "https://i.ytimg.com/vi/dqt8Z1k0oWQ/hqdefault.jpg", "isExplicit": False},
+    {"videoId": "GwgJkH9d84g", "title": "Guli Mata", "artist": "Saad Lamjarred, Shreya Ghoshal", "album": "Guli Mata", "duration": 208, "durationText": "3:28", "cover": "https://i.ytimg.com/vi/GwgJkH9d84g/hqdefault.jpg", "isExplicit": False}
+]
+
+
+def get_stream_from_piped(video_id):
+    instances = [
+        "https://pipedapi.kavin.rocks",
+        "https://api.piped.private.coffee",
+        "https://pipedapi.drgns.space",
+        "https://pa.il.ax"
+    ]
+    for base in instances:
+        try:
+            r = requests.get(f"{base}/streams/{video_id}", timeout=5, headers={"User-Agent": UA})
+            if r.status_code == 200:
+                data = r.json()
+                audio_streams = data.get("audioStreams", [])
+                if audio_streams:
+                    audio_streams.sort(key=lambda x: (1 if "mp4" in x.get("mimeType", "") else 0, x.get("bitrate", 0)), reverse=True)
+                    best = audio_streams[0]
+                    return {
+                        "url": best["url"],
+                        "headers": {"User-Agent": UA},
+                        "type": best.get("mimeType", "audio/mp4")
+                    }
+        except Exception:
+            continue
+    return None
+
+
+def search_songs_piped(query, limit):
+    instances = ["https://pipedapi.kavin.rocks", "https://api.piped.private.coffee"]
+    for base in instances:
+        try:
+            r = requests.get(f"{base}/search", params={"q": query, "filter": "music_songs"}, timeout=5, headers={"User-Agent": UA})
+            if r.status_code == 200:
+                items = r.json().get("items", [])
+                out = []
+                for it in items[:limit]:
+                    vid = it.get("url", "").replace("/watch?v=", "")
+                    if not vid or not VIDEO_ID.match(vid):
+                        continue
+                    dur = it.get("duration", 0)
+                    out.append({
+                        "videoId": vid,
+                        "title": it.get("title") or "Unknown title",
+                        "artist": it.get("uploaderName") or "Unknown artist",
+                        "album": "Single",
+                        "duration": dur if isinstance(dur, int) else parse_duration(str(dur)),
+                        "durationText": str(dur) if isinstance(dur, str) else f"{dur//60}:{dur%60:02d}",
+                        "cover": it.get("thumbnail") or f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
+                        "isExplicit": False
+                    })
+                if out:
+                    return out
+        except Exception:
+            continue
+    return []
+
+
 def search_songs(query, limit):
     key = (query.lower(), limit)
     hit = searches.get(key)
     if hit is not None:
         return hit
-    tracks = format_tracks(ytmusic.search(query, filter="songs", limit=limit))
-    searches.set(key, tracks)
-    return tracks
+    try:
+        raw = ytmusic.search(query, filter="songs", limit=limit)
+        tracks = format_tracks(raw)
+        if tracks:
+            searches.set(key, tracks)
+            return tracks
+    except Exception as e:
+        log.warning("ytmusic search failed: %s", e)
+
+    piped_tracks = search_songs_piped(query, limit)
+    if piped_tracks:
+        searches.set(key, piped_tracks)
+        return piped_tracks
+
+    q = query.lower()
+    local = [t for t in DEFAULT_TRENDING if q in t["title"].lower() or q in t["artist"].lower()]
+    if local:
+        return local
+    return []
 
 
 def err(msg, code):
@@ -152,14 +244,22 @@ def api_trending():
     if cached:
         return jsonify(cached)
     try:
-        tracks = format_tracks(ytmusic.search("Top Global Hits", filter="songs", limit=30))
-        data = {"tracks": tracks, "count": len(tracks)}
-        trending.set("t", data)
-        return jsonify(data)
+        raw = ytmusic.search("Top Global Hits", filter="songs", limit=30)
+        tracks = format_tracks(raw)
+        if tracks:
+            data = {"tracks": tracks, "count": len(tracks)}
+            trending.set("t", data)
+            return jsonify(data)
     except Exception as e:
-        log.warning("trending failed: %s", e)
-        stale = trending.get("t", stale=True)
-        return jsonify({**stale, "stale": True}) if stale else err("Trending is unavailable right now", 502)
+        log.warning("ytmusic trending failed: %s", e)
+
+    stale = trending.get("t", stale=True)
+    if stale:
+        return jsonify({**stale, "stale": True})
+
+    fallback_data = {"tracks": DEFAULT_TRENDING, "count": len(DEFAULT_TRENDING), "fallback": True}
+    trending.set("t", fallback_data)
+    return jsonify(fallback_data)
 
 
 @app.route("/api/suggestions")
@@ -247,15 +347,41 @@ def resolve_stream(video_id, force=False):
     with lock:
         if not force and (hit := streams.get(video_id)):
             return hit
-        opts = {"format": "bestaudio[ext=m4a]/bestaudio/best", "quiet": True, "no_warnings": True, "skip_download": True}
-        with yt_dlp.YoutubeDL(opts) as ydl:
-            info = ydl.extract_info(f"https://www.youtube.com/watch?v={video_id}", download=False)
-        if not info.get("url"):
-            raise RuntimeError("no audio url")
-        ctype = {"m4a": "audio/mp4", "webm": "audio/webm", "opus": "audio/ogg", "mp3": "audio/mpeg"}.get(info.get("ext"), "audio/mp4")
-        val = {"url": info["url"], "headers": info.get("http_headers", {}), "type": ctype}
-        streams.set(video_id, val)
-        return val
+        opts = {
+            "format": "bestaudio/best",
+            "quiet": True,
+            "no_warnings": True,
+            "skip_download": True,
+            "nocheckcertificate": True,
+            "socket_timeout": 10,
+            "extractor_args": {
+                "youtube": {
+                    "player_client": ["android", "ios", "mweb", "web"],
+                    "player_skip": ["webpage", "configs"],
+                }
+            },
+            "http_headers": {
+                "User-Agent": "com.google.android.youtube/19.29.35 (Linux; U; Android 11; en_US) gzip",
+                "Accept-Language": "en-US,en;q=0.9",
+            }
+        }
+        try:
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                info = ydl.extract_info(f"https://www.youtube.com/watch?v={video_id}", download=False)
+            if info.get("url"):
+                ctype = {"m4a": "audio/mp4", "webm": "audio/webm", "opus": "audio/ogg", "mp3": "audio/mpeg"}.get(info.get("ext"), "audio/mp4")
+                val = {"url": info["url"], "headers": info.get("http_headers", {}), "type": ctype}
+                streams.set(video_id, val)
+                return val
+        except Exception as e:
+            log.warning("yt-dlp extraction failed for %s: %s", video_id, e)
+
+        piped_val = get_stream_from_piped(video_id)
+        if piped_val:
+            streams.set(video_id, piped_val)
+            return piped_val
+
+        raise RuntimeError(f"no audio stream available for {video_id}")
 
 
 @app.route("/api/prefetch/<video_id>")
@@ -277,13 +403,14 @@ def api_stream(video_id):
     if not VIDEO_ID.match(video_id):
         return err("Invalid video id", 400)
     upstream = None
+    s = None
     for attempt in (0, 1):  # second pass re-extracts once if the cached URL has expired
         try:
             s = resolve_stream(video_id, force=bool(attempt))
             h = {"User-Agent": s["headers"].get("User-Agent") or UA, "Accept": "*/*", "Accept-Encoding": "identity"}
             if request.headers.get("Range"):
                 h["Range"] = request.headers["Range"]
-            upstream = requests.get(s["url"], headers=h, stream=True, timeout=(5, 20))
+            upstream = requests.get(s["url"], headers=h, stream=True, timeout=(6, 25))
             if upstream.status_code in (403, 404, 410) and not attempt:
                 upstream.close()
                 streams.pop(video_id)
@@ -295,6 +422,9 @@ def api_stream(video_id):
             streams.pop(video_id)
             if attempt:
                 return err("Could not stream this track", 502)
+
+    if not upstream or not s:
+        return err("Could not stream this track", 502)
 
     out = {"Content-Type": upstream.headers.get("Content-Type") or s["type"], "Accept-Ranges": "bytes", "Cache-Control": "no-store"}
     for k in ("Content-Length", "Content-Range"):
