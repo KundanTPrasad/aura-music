@@ -66,7 +66,6 @@ const state = {
   tab: "home", sub: "all", vis: "waves", fx: "ambient", dropIndex: -1, dragging: false, errors: 0,
   lyrics: { id: null, synced: false, lines: [], active: -1 }
 };
-const audio = el.audioSource;
 const isLiked = id => state.liked.some(t => t.videoId === id);
 const findTrack = id => [state.results, state.tracks, state.queue, state.liked, state.history, state.dropSongs].flat().find(t => t.videoId === id);
 const listFor = n => ({ tracks: state.tracks, search: state.results, liked: state.liked, history: state.history, queue: state.queue, drop: state.dropSongs }[n] || state.tracks);
@@ -418,12 +417,15 @@ function updateHero(t, isNowPlaying = false) {
   icons();
 }
 
+const currentDuration = () => (ytReady && ytPlayer && typeof ytPlayer.getDuration === "function" ? ytPlayer.getDuration() : 0) || state.current?.duration || 0;
+const currentTime = () => (ytReady && ytPlayer && typeof ytPlayer.getCurrentTime === "function" ? ytPlayer.getCurrentTime() : 0);
+
 // ───────── Player UI ─────────
 function updatePlayerUI() {
   const t = state.current; if (!t) return;
   el.playerTrackName.textContent = t.title; el.playerTrackArtist.textContent = t.artist;
   el.playerTrackThumb.dataset.vid = t.videoId; el.playerTrackThumb.dataset.n = 0; el.playerTrackThumb.src = cover(t);
-  el.playerTotalTime.textContent = fmt(audio.duration || t.duration);
+  el.playerTotalTime.textContent = fmt(currentDuration());
   el.lyricsTrackTitle.textContent = t.title; el.lyricsTrackArtist.textContent = t.artist;
   document.title = `${t.title} · ${t.artist}`;
   updateHero(t, isAudioPlaying());
@@ -441,14 +443,8 @@ function setFill(p) {
   el.progressBarFill.style.width = p + "%"; el.playerDock.style.setProperty("--seek", p + "%");
   el.progressBarContainer.setAttribute("aria-valuenow", Math.round(p));
 }
-function updateTime() {
-  if (state.dragging) return;
-  const d = audio.duration || state.current?.duration || 0, c = audio.currentTime || 0;
-  setFill(d ? c / d * 100 : 0); el.playerCurrentTime.textContent = fmt(c); highlightLyric(c);
-}
 function setVolume(v, save = true) {
   state.volume = clamp(v, 0, 1); state.muted = state.volume === 0;
-  audio.volume = state.muted ? 0 : state.volume;
   if (ytReady && ytPlayer && typeof ytPlayer.setVolume === "function") {
     try { ytPlayer.setVolume(state.muted ? 0 : Math.round(state.volume * 100)); } catch (_) {}
   }
@@ -461,7 +457,6 @@ function toggleMute() {
   if (!state.muted && !state.volume) state.volume = .5;
   state.muted = !state.muted;
   const vol = state.muted ? 0 : (state.volume || .5);
-  audio.volume = vol;
   if (ytReady && ytPlayer && typeof ytPlayer.setVolume === "function") {
     try { ytPlayer.setVolume(Math.round(vol * 100)); } catch (_) {}
   }
@@ -470,37 +465,27 @@ function toggleMute() {
 }
 
 // ───────── Playback ─────────
-let ctx, analyser, srcNode;
-function connectAnalyser() {
-  try {
-    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-    if (!ctx) { ctx = new AC(); analyser = ctx.createAnalyser(); analyser.fftSize = 128; analyser.smoothingTimeConstant = .8; }
-    if (ctx.state === "suspended") ctx.resume().catch(() => {});
-    if (!srcNode) { srcNode = ctx.createMediaElementSource(audio); srcNode.connect(analyser); analyser.connect(ctx.destination); }
-  } catch (e) { console.warn("Visualizer unavailable:", e); }
-}
 function playTrack(t, list, back = false) {
   if (!t?.videoId) return;
   if (list) state.queue = [...list]; else if (!state.queue.some(x => x.videoId === t.videoId)) state.queue.push(t);
   if (!back && state.current && state.current.videoId !== t.videoId) state.past = [...state.past.slice(-49), state.current];
   state.current = t; state.errors = 0;
 
-  // Warm stream cache in background
-  api(`/api/prefetch/${t.videoId}`).catch(() => {});
-
-  // Pause YouTube IFrame if active
-  if (ytPlayer && typeof ytPlayer.pauseVideo === "function") {
-    try { ytPlayer.pauseVideo(); } catch (_) {}
+  // Primary & Only audio playback engine: Official browser YouTube IFrame Player API
+  if (ytPlayer && ytReady && typeof ytPlayer.loadVideoById === "function") {
+    try {
+      ytPlayer.loadVideoById(t.videoId);
+      ytPlayer.setVolume(state.muted ? 0 : Math.round(state.volume * 100));
+      ytPlayer.playVideo();
+      startYtTicker();
+    } catch (e) {
+      console.warn("YouTube play error:", e);
+    }
+  } else {
+    pendingTrack = t;
+    toast(`Playing “${t.title}”…`, "play");
+    if (!ytPlayer) createYTPlayer();
   }
-
-  // Attempt direct audio stream first (JioSaavn proxy with visualizer support)
-  const streamUrl = `${API}/api/stream/${t.videoId}?t=${encodeURIComponent(t.title || "")}&a=${encodeURIComponent(t.artist || "")}&d=${t.duration || 0}`;
-  audio.src = streamUrl;
-  audio.load();
-  connectAnalyser();
-  audio.play().catch(e => {
-    console.log("Audio play attempt:", e);
-  });
 
   state.history = [t, ...state.history.filter(x => x.videoId !== t.videoId)].slice(0, 50);
   store.set("history", state.history); store.set("current", t); store.set("queue", state.queue.slice(0, 100));
@@ -513,11 +498,6 @@ function playTrack(t, list, back = false) {
 }
 function togglePlay() {
   if (!state.current) return state.tracks[0] && playTrack(state.tracks[0], state.tracks);
-  if (audio.src && audio.src !== location.href) {
-    if (audio.paused) { connectAnalyser(); audio.play().catch(() => {}); }
-    else audio.pause();
-    return;
-  }
   if (ytReady && ytPlayer && typeof ytPlayer.getPlayerState === "function") {
     try {
       const s = ytPlayer.getPlayerState();
@@ -531,38 +511,31 @@ function togglePlay() {
 function step(dir, auto = false) {
   const q = state.queue; if (!q.length) return;
   if (auto && state.repeat === "one") {
-    if (audio.src && audio.src !== location.href) {
-      audio.currentTime = 0; audio.play().catch(() => {}); return;
-    }
     if (ytReady && ytPlayer && typeof ytPlayer.seekTo === "function") {
       ytPlayer.seekTo(0, true);
       ytPlayer.playVideo();
       return;
     }
-    return;
   }
   let i = q.findIndex(t => t.videoId === state.current?.videoId);
   if (dir < 0) {
-    const curTime = (audio.src && audio.src !== location.href) ? audio.currentTime : ((ytReady && ytPlayer && typeof ytPlayer.getCurrentTime === "function") ? ytPlayer.getCurrentTime() : 0);
+    const curTime = currentTime();
     if (curTime > 3) {
-      if (audio.src && audio.src !== location.href) { audio.currentTime = 0; return; }
       if (ytReady && ytPlayer && typeof ytPlayer.seekTo === "function") { ytPlayer.seekTo(0, true); return; }
     }
     const p = state.past.pop(); if (p) return playTrack(p, null, true);
     i = (i - 1 + q.length) % q.length;
-  } else if (state.shuffle && q.length > 1) { let n; do n = Math.floor(Math.random() * q.length); while (n === i); i = n; }
-  else { i++; if (i >= q.length) { if (auto && state.repeat === "off") return; i = 0; } }
+  } else if (state.shuffle && q.length > 1) {
+    let n; do n = Math.floor(Math.random() * q.length); while (n === i); i = n;
+  } else {
+    i++; if (i >= q.length) { if (auto && state.repeat === "off") return; i = 0; }
+  }
   playTrack(q[i], null, dir < 0);
 }
 function seekTo(frac) {
-  if (audio.src && audio.src !== location.href) {
-    const d = audio.duration || state.current?.duration || 0;
-    if (d) audio.currentTime = clamp(frac, 0, 1) * d;
-    return;
-  }
   if (ytReady && ytPlayer && typeof ytPlayer.seekTo === "function") {
     try {
-      const d = ytPlayer.getDuration() || state.current?.duration || 0;
+      const d = currentDuration();
       if (d) ytPlayer.seekTo(clamp(frac, 0, 1) * d, true);
     } catch (_) {}
   }
@@ -600,40 +573,23 @@ function initMediaKeys() {
   if (!("mediaSession" in navigator)) return;
   const set = (a, f) => { try { navigator.mediaSession.setActionHandler(a, f); } catch { /* unsupported */ } };
   set("play", togglePlay); set("pause", togglePlay); set("previoustrack", () => step(-1)); set("nexttrack", () => step(1));
-  set("seekbackward", () => audio.currentTime -= 10); set("seekforward", () => audio.currentTime += 10);
-  set("seekto", d => { audio.currentTime = d.seekTime; });
-}
-function initAudio() {
-  audio.volume = state.volume;
-  audio.addEventListener("timeupdate", updateTime);
-  audio.addEventListener("loadedmetadata", () => { el.playerTotalTime.textContent = fmt(audio.duration); });
-  audio.addEventListener("progress", () => { const b = audio.buffered, d = audio.duration; if (b.length && d) el.progressBarBuffered.style.width = b.end(b.length - 1) / d * 100 + "%"; });
-  audio.addEventListener("play", updatePlayIcons); audio.addEventListener("pause", updatePlayIcons);
-  audio.addEventListener("playing", () => { state.errors = 0; updatePlayIcons(); });
-  audio.addEventListener("ended", () => { updatePlayIcons(); step(1, true); });
-  audio.addEventListener("error", () => {
-    if (!audio.src || audio.src === location.href || !state.current) return;
-    const cur = state.current;
-    console.log("Audio stream fallback to YouTube IFrame for", cur.videoId);
-    audio.pause();
-    audio.removeAttribute("src");
-
-    // Play via YouTube IFrame player fallback!
-    if (ytPlayer && ytReady && typeof ytPlayer.loadVideoById === "function") {
-      try {
-        ytPlayer.loadVideoById(cur.videoId);
-        ytPlayer.setVolume(Math.round(state.volume * 100));
-        ytPlayer.playVideo();
-        startYtTicker();
-      } catch (e) {
-        console.warn("YT fallback error:", e);
-      }
-    } else {
-      pendingTrack = cur;
-      if (!ytPlayer) createYTPlayer();
+  set("seekbackward", () => {
+    if (ytReady && ytPlayer && typeof ytPlayer.getCurrentTime === "function") {
+      ytPlayer.seekTo(Math.max(0, ytPlayer.getCurrentTime() - 10), true);
+    }
+  });
+  set("seekforward", () => {
+    if (ytReady && ytPlayer && typeof ytPlayer.getCurrentTime === "function") {
+      ytPlayer.seekTo(ytPlayer.getCurrentTime() + 10, true);
+    }
+  });
+  set("seekto", d => {
+    if (ytReady && ytPlayer && typeof ytPlayer.seekTo === "function") {
+      ytPlayer.seekTo(d.seekTime, true);
     }
   });
 }
+function initAudio() {}
 
 // ───────── Dynamic colour from artwork ─────────
 const sampler = document.createElement("canvas").getContext("2d", { willReadFrequently: true }); sampler.canvas.width = sampler.canvas.height = 8;
@@ -774,6 +730,24 @@ function startVisualizers() {
         else { bc.strokeStyle = col; bc.lineWidth = 3 * dpr; bc.lineCap = "round"; bc.beginPath(); bc.moveTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); bc.lineTo(cx + Math.cos(a) * (R + v * R * 1.4 + 6), cy + Math.sin(a) * (R + v * R * 1.4 + 6)); bc.stroke(); }
       }
     }
+    const mini = el.miniVisualizerCanvas;
+    if (mini) {
+      const mw = mini.clientWidth || 250, mh = mini.clientHeight || 134;
+      if (mini.width !== mw || mini.height !== mh) { mini.width = mw; mini.height = mh; }
+      const mc = mini.getContext("2d");
+      mc.clearRect(0, 0, mw, mh);
+      const mBw = mw / 32;
+      const mGrad = mc.createLinearGradient(0, mh, 0, 0);
+      mGrad.addColorStop(0, "rgba(0, 240, 255, 0.2)");
+      mGrad.addColorStop(0.5, "rgba(139, 92, 246, 0.7)");
+      mGrad.addColorStop(1, "rgba(236, 72, 153, 0.95)");
+      for (let i = 0; i < 32; i++) {
+        const v = data[i * 2] / 255;
+        const bh = v * (mh - 26) + 4;
+        mc.fillStyle = mGrad;
+        mc.fillRect(i * mBw + 1, mh - bh, mBw - 2, bh);
+      }
+    }
   })(performance.now());
 }
 
@@ -786,7 +760,6 @@ const actions = {
   lyric(t) {
     const sec = +t.dataset.t;
     if (ytReady && ytPlayer && typeof ytPlayer.seekTo === "function") ytPlayer.seekTo(sec, true);
-    else audio.currentTime = sec;
   },
   follow(t) {
     const id = t.dataset.id, a = ARTISTS.find(x => x.id === id);
@@ -821,14 +794,22 @@ function bind() {
   el.playerCoverWrapper.onclick = () => openModal("lyrics");
 
   // scrubber + volume
-  drag(el.progressBarContainer, (f, done) => { setFill(f * 100); el.playerCurrentTime.textContent = fmt(f * (audio.duration || state.current?.duration || 0)); if (done) seekTo(f); });
-  el.progressBarContainer.addEventListener("pointermove", e => { const r = el.progressBarContainer.getBoundingClientRect(), f = clamp((e.clientX - r.left) / r.width, 0, 1); el.seekPreview.style.left = f * 100 + "%"; el.seekPreview.textContent = fmt(f * (audio.duration || state.current?.duration || 0)); });
+  drag(el.progressBarContainer, (f, done) => { setFill(f * 100); el.playerCurrentTime.textContent = fmt(f * currentDuration()); if (done) seekTo(f); });
+  el.progressBarContainer.addEventListener("pointermove", e => { const r = el.progressBarContainer.getBoundingClientRect(), f = clamp((e.clientX - r.left) / r.width, 0, 1); el.seekPreview.style.left = f * 100 + "%"; el.seekPreview.textContent = fmt(f * currentDuration()); });
   drag(el.volumeSliderBar, f => setVolume(f)); el.playerVolumeBtn.onclick = toggleMute;
   if (el.toggleMiniPlayer && el.miniVideoDock) {
-    el.toggleMiniPlayer.onclick = () => {
+    el.toggleMiniPlayer.onclick = (e) => {
+      e.stopPropagation();
       const isMin = el.miniVideoDock.classList.toggle("minimized");
       el.toggleMiniPlayer.innerHTML = `<i data-lucide="${isMin ? "maximize-2" : "minus"}"></i>`;
       icons();
+    };
+  }
+  if (el.miniVideoOverlay) {
+    el.miniVideoOverlay.onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      togglePlay();
     };
   }
 
@@ -896,13 +877,11 @@ function bind() {
       case "ArrowRight": {
         if (e.shiftKey) { step(1); }
         else if (ytReady && ytPlayer && typeof ytPlayer.getCurrentTime === "function") { ytPlayer.seekTo(ytPlayer.getCurrentTime() + 5, true); }
-        else { audio.currentTime += 5; }
         break;
       }
       case "ArrowLeft": {
         if (e.shiftKey) { step(-1); }
         else if (ytReady && ytPlayer && typeof ytPlayer.getCurrentTime === "function") { ytPlayer.seekTo(Math.max(0, ytPlayer.getCurrentTime() - 5), true); }
-        else { audio.currentTime = Math.max(0, audio.currentTime - 5); }
         break;
       }
       case "ArrowUp": e.preventDefault(); setVolume(state.volume + .05); break;
@@ -919,7 +898,7 @@ async function loadTrending() {
     const d = await api("/api/trending"); state.tracks = d.tracks || [];
     if (!state.queue.length) state.queue = [...state.tracks];
     if (state.current) {
-      updateHero(state.current, !audio.paused && !audio.ended);
+      updateHero(state.current, isAudioPlaying());
     } else if (state.tracks[0]) {
       updateHero(state.tracks[0], false);
     }
@@ -931,7 +910,7 @@ async function loadTrending() {
 }
 function init() {
   renderOnce(); renderStatic(); renderLiked(); renderHistory(); renderQueue(); setVolume(state.volume, false);
-  initAudio(); initMediaKeys(); bind(); initAuth(); startVisualizers(); setTab(location.hash.slice(1) || "home");
+  initMediaKeys(); bind(); initAuth(); startVisualizers(); setTab(location.hash.slice(1) || "home");
   if (state.current) { updatePlayerUI(); mediaSession(state.current); } // restored, paused until you press play
   loadTrending(); icons();
 }

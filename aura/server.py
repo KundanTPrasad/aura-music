@@ -1,25 +1,22 @@
 """
-AURA // Flask backend v2
+AURA // Flask backend v3
+  Metadata & Search backend (Client-side YouTube IFrame playback engine)
   GET /                         frontend (served from ./static only)
   GET /api/health               liveness + cache stats
   GET /api/trending             cached top tracks (stale-while-error)
   GET /api/suggestions?q=       autocomplete + quick song hits
-  GET /api/search?q=&limit=     full song search
+  GET /api/search?q=&limit=     full song search via ytmusicapi
   GET /api/lyrics/<videoId>     synced lyrics when available
   GET /api/thumbnail/<videoId>  CORS-enabled cover proxy
-  GET /api/stream/<videoId>     audio proxy with Range support
-  GET /api/prefetch/<videoId>   warm the stream cache (202)
 
 Run:  pip install -r requirements.txt && python server.py
-Env:  AURA_HOST (127.0.0.1)  AURA_PORT (5000)  AURA_DEBUG (0)
+Env:  AURA_HOST (0.0.0.0)  AURA_PORT (5000)  AURA_DEBUG (0)
 """
 import os, re, time, logging, threading
 from collections import OrderedDict
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import requests
-import yt_dlp
 from flask import Flask, Response, jsonify, request, send_from_directory
 from flask_cors import CORS
 from ytmusicapi import YTMusic
@@ -37,11 +34,10 @@ log = logging.getLogger("aura")
 app = Flask(__name__, static_folder=str(STATIC), static_url_path="")
 CORS(app, resources={r"/api/*": {"origins": "*"}})
 ytmusic = YTMusic()
-pool = ThreadPoolExecutor(max_workers=4)
 
 
 class TTLCache:
-    """Thread-safe LRU cache with per-entry expiry. get(stale=True) ignores expiry."""
+    """Thread-safe LRU cache with per-entry expiry."""
     def __init__(self, ttl, size):
         self.ttl, self.size, self._d, self._lock = ttl, size, OrderedDict(), threading.Lock()
 
@@ -71,97 +67,10 @@ class TTLCache:
         return len(self._d)
 
 
-SAAVN_API = os.getenv("SAAVN_API", "https://saavn.dev/api").rstrip("/")
-YTDLP_ENABLED = os.getenv("YTDLP_ENABLED", "0") == "1"
-
-streams = TTLCache(3000, 256)
 thumbs = TTLCache(86400, 300)
 searches = TTLCache(600, 200)
 lyrics_cache = TTLCache(86400, 200)
 trending = TTLCache(1800, 1)
-meta = TTLCache(86400, 3000)         # videoId -> title/artist/duration
-saavn_cache = TTLCache(21600, 500)   # videoId -> {"url","type"} ya {} (match nahi mila)
-_extract_locks, _locks_guard = {}, threading.Lock()
-
-
-def _norm(s):
-    s = re.sub(r"\(.*?\)|\[.*?\]", "", (s or "").lower())
-    return re.sub(r"[^a-z0-9 ]", "", s).strip()
-
-
-def find_saavn(video_id, m=None):
-    hit = saavn_cache.get(video_id)
-    if hit is not None:
-        return hit or None
-    m = m or meta.get(video_id)
-    if not m or not m.get("title"):
-        return None
-    found = {}
-    try:
-        q = f"{m['title']} {m.get('artist', '').split(',')[0]}".strip()
-        r = requests.get(f"{SAAVN_API}/search/songs", params={"query": q, "limit": 5},
-                         headers={"User-Agent": UA}, timeout=8)
-        r.raise_for_status()
-        data_obj = r.json()
-        if isinstance(data_obj.get("data"), list):
-            results = data_obj["data"]
-        elif isinstance(data_obj.get("data"), dict):
-            results = data_obj["data"].get("results") or []
-        else:
-            results = data_obj.get("results") or []
-
-        want = _norm(m["title"])
-        for it in results:
-            got = _norm(it.get("name") or it.get("title"))
-            if not got or not (want in got or got in want):
-                continue
-            d, dur = int(it.get("duration") or 0), int(m.get("duration") or 0)
-            if d and dur and abs(d - dur) > 8:      # skip remix/different edit
-                continue
-            links = it.get("downloadUrl") or it.get("media_url") or []
-            if isinstance(links, str):
-                found = {"url": links, "type": "audio/mp4"}
-                break
-            pick = next((l for l in links if isinstance(l, dict) and l.get("quality") == "160kbps"),
-                        links[-1] if links and isinstance(links[-1], dict) else None)
-            if pick and pick.get("url"):
-                found = {"url": pick["url"], "type": "audio/mp4"}
-                break
-    except Exception as e:
-        log.info("saavn lookup failed for %s: %s", video_id, e)
-        return None          # temporary error: cache mat karo
-    saavn_cache.set(video_id, found)
-    return found or None
-
-
-def proxy_audio(url, ctype, extra=None):
-    h = {"User-Agent": UA, "Accept": "*/*", "Accept-Encoding": "identity", **(extra or {})}
-    if request.headers.get("Range"):
-        h["Range"] = request.headers["Range"]
-    up = requests.get(url, headers=h, stream=True, timeout=(5, 20))
-    try:
-        up.raise_for_status()
-    except Exception:
-        up.close()
-        raise
-    out = {"Content-Type": up.headers.get("Content-Type") or ctype,
-           "Accept-Ranges": "bytes", "Cache-Control": "no-store"}
-    for k in ("Content-Length", "Content-Range"):
-        if k in up.headers:
-            out[k] = up.headers[k]
-    status = up.status_code if up.status_code in (200, 206) else 200
-    if request.method == "HEAD":
-        up.close()
-        return Response("", status=status, headers=out)
-
-    def body():
-        try:
-            for chunk in up.iter_content(65536):
-                if chunk:
-                    yield chunk
-        finally:
-            up.close()
-    return Response(body(), status=status, headers=out, direct_passthrough=True)
 
 
 def parse_duration(text):
@@ -190,7 +99,6 @@ def format_tracks(raw):
         dur_sec = parse_duration(text)
         artist_name = ", ".join(a.get("name", "") for a in it.get("artists") or []) or "Unknown artist"
         title_text = it.get("title") or "Unknown title"
-        meta.set(vid, {"title": title_text, "artist": artist_name, "duration": dur_sec})
         out.append({
             "videoId": vid,
             "title": title_text,
@@ -230,9 +138,6 @@ DEFAULT_TRENDING = [
     {"videoId": "fHI8X4893TS", "title": "As It Was", "artist": "Harry Styles", "album": "Harry's House", "duration": 167, "durationText": "2:47", "cover": "https://i.ytimg.com/vi/fHI8X4893TS/hqdefault.jpg", "isExplicit": False},
     {"videoId": "H5v3kku4y6Q", "title": "Sunflower", "artist": "Post Malone, Swae Lee", "album": "Spider-Man: Into the Spider-Verse", "duration": 158, "durationText": "2:38", "cover": "https://i.ytimg.com/vi/H5v3kku4y6Q/hqdefault.jpg", "isExplicit": False}
 ]
-
-for _t in DEFAULT_TRENDING:
-    meta.set(_t["videoId"], {"title": _t["title"], "artist": _t["artist"], "duration": _t["duration"]})
 
 
 def search_youtube_direct(query, limit=20):
@@ -275,7 +180,6 @@ def search_youtube_direct(query, limit=20):
                 dur_secs = parse_duration(dur_text)
                 thumbs_list = vr.get("thumbnail", {}).get("thumbnails", [])
                 cover = thumbs_list[-1].get("url") if thumbs_list else f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
-                meta.set(vid, {"title": title, "artist": artist, "duration": dur_secs})
                 out.append({
                     "videoId": vid,
                     "title": title,
@@ -294,61 +198,19 @@ def search_youtube_direct(query, limit=20):
         return []
 
 
-def search_invidious(query, limit=20):
-    instances = [
-        "https://inv.nadeko.net",
-        "https://invidious.nerdvpn.de",
-        "https://yt.artemislena.eu"
-    ]
-    for base in instances:
-        try:
-            r = requests.get(f"{base}/api/v1/search", params={"q": query, "type": "video"}, timeout=5, headers={"User-Agent": UA})
-            if r.status_code == 200:
-                items = r.json()
-                if not isinstance(items, list):
-                    continue
-                out = []
-                for it in items[:limit]:
-                    vid = it.get("videoId")
-                    if not vid or not VIDEO_ID.match(vid):
-                        continue
-                    dur = it.get("lengthSeconds", 200)
-                    out.append({
-                        "videoId": vid,
-                        "title": it.get("title") or "Unknown title",
-                        "artist": it.get("author") or "Unknown artist",
-                        "album": "Single",
-                        "duration": int(dur),
-                        "durationText": f"{int(dur)//60}:{int(dur)%60:02d}",
-                        "cover": f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
-                        "isExplicit": False
-                    })
-                if out:
-                    return out
-        except Exception:
-            continue
-    return []
-
-
 def search_songs(query, limit):
     key = (query.lower().strip(), limit)
     hit = searches.get(key)
     if hit is not None:
         return hit
 
-    # 1. Official YouTube Direct Search (returns full live YouTube catalog)
+    # 1. Official YouTube Direct Search
     tracks = search_youtube_direct(query, limit)
     if tracks:
         searches.set(key, tracks)
         return tracks
 
-    # 2. Invidious API
-    tracks = search_invidious(query, limit)
-    if tracks:
-        searches.set(key, tracks)
-        return tracks
-
-    # 3. YouTube Music
+    # 2. YouTube Music API
     try:
         raw = ytmusic.search(query, limit=limit)
         tracks = format_tracks(raw)
@@ -358,13 +220,7 @@ def search_songs(query, limit):
     except Exception as e:
         log.warning("ytmusic search failed: %s", e)
 
-    # 4. Piped API
-    tracks = search_songs_piped(query, limit)
-    if tracks:
-        searches.set(key, tracks)
-        return tracks
-
-    # 5. Local curated search
+    # 3. Local curated fallback
     q = query.lower()
     local = [t for t in DEFAULT_TRENDING if q in t["title"].lower() or q in t["artist"].lower()]
     if local:
@@ -379,7 +235,7 @@ def err(msg, code):
 @app.after_request
 def headers(resp):
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
-    resp.headers.setdefault("Referrer-Policy", "no-referrer")
+    resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     return resp
 
 
@@ -390,7 +246,7 @@ def index():
 
 @app.route("/api/health")
 def health():
-    return jsonify(ok=True, streams=len(streams), thumbs=len(thumbs), searches=len(searches))
+    return jsonify(ok=True, searches=len(searches), thumbs=len(thumbs))
 
 
 @app.route("/api/trending")
@@ -510,100 +366,6 @@ def api_thumbnail(video_id):
     if not hit:
         return err("Thumbnail not available", 404)
     return Response(hit[0], mimetype=hit[1], headers={"Cache-Control": "public, max-age=86400"})
-
-
-def resolve_stream(video_id, force=False):
-    """Return {'url','headers','type'} for the best audio-only format, coalescing duplicate extractions."""
-    if not force and (hit := streams.get(video_id)):
-        return hit
-    with _locks_guard:
-        lock = _extract_locks.setdefault(video_id, threading.Lock())
-    with lock:
-        if not force and (hit := streams.get(video_id)):
-            return hit
-        opts = {
-            "format": "bestaudio/best",
-            "quiet": True,
-            "no_warnings": True,
-            "skip_download": True,
-            "nocheckcertificate": True,
-            "socket_timeout": 10,
-            "extractor_args": {
-                "youtube": {
-                    "player_client": ["android", "ios", "mweb", "web"],
-                    "player_skip": ["webpage", "configs"],
-                }
-            },
-            "http_headers": {
-                "User-Agent": "com.google.android.youtube/19.29.35 (Linux; U; Android 11; en_US) gzip",
-                "Accept-Language": "en-US,en;q=0.9",
-            }
-        }
-        try:
-            with yt_dlp.YoutubeDL(opts) as ydl:
-                info = ydl.extract_info(f"https://www.youtube.com/watch?v={video_id}", download=False)
-            if info.get("url"):
-                ctype = {"m4a": "audio/mp4", "webm": "audio/webm", "opus": "audio/ogg", "mp3": "audio/mpeg"}.get(info.get("ext"), "audio/mp4")
-                val = {"url": info["url"], "headers": info.get("http_headers", {}), "type": ctype}
-                streams.set(video_id, val)
-                return val
-        except Exception as e:
-            log.warning("yt-dlp extraction failed for %s: %s", video_id, e)
-
-        piped_val = get_stream_from_piped(video_id)
-        if piped_val:
-            streams.set(video_id, piped_val)
-            return piped_val
-
-        raise RuntimeError(f"no audio stream available for {video_id}")
-
-
-def _safe(fn, *a):
-    try:
-        fn(*a)
-    except Exception as e:
-        log.info("prefetch/async failed: %s", e)
-
-
-@app.route("/api/prefetch/<video_id>")
-def api_prefetch(video_id):
-    if VIDEO_ID.match(video_id):
-        m = meta.get(video_id)
-        pool.submit(lambda: _safe(find_saavn, video_id, m))
-    return "", 202
-
-
-@app.route("/api/stream/<video_id>", methods=["GET", "HEAD"])
-def api_stream(video_id):
-    if not VIDEO_ID.match(video_id):
-        return err("Invalid video id", 400)
-
-    # 1) JioSaavn (server restart ke baad meta na ho to ?t=title&a=artist se)
-    m = meta.get(video_id) or {
-        "title": request.args.get("t", ""),
-        "artist": request.args.get("a", ""),
-        "duration": int(request.args.get("d", 0) or 0)
-    }
-    src = find_saavn(video_id, m)
-    if src:
-        try:
-            return proxy_audio(src["url"], src["type"])
-        except Exception as e:
-            log.warning("saavn stream %s failed: %s", video_id, e)
-            saavn_cache.pop(video_id)
-
-    # 2) yt-dlp (Render pe YTDLP_ENABLED=0 rakho, wahan bot-check aata hai)
-    if YTDLP_ENABLED:
-        for attempt in (0, 1):
-            try:
-                s = resolve_stream(video_id, force=bool(attempt))
-                return proxy_audio(s["url"], s["type"], {"User-Agent": s["headers"].get("User-Agent") or UA})
-            except Exception as e:
-                log.warning("ytdlp stream %s attempt %d failed: %s", video_id, attempt, e)
-                streams.pop(video_id)
-
-    # 3) frontend ko IFrame player pe jaane ka signal
-    return jsonify(error="No audio source", fallback="iframe", videoId=video_id), 502
 
 
 if __name__ == "__main__":

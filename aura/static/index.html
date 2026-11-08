@@ -310,15 +310,22 @@
   </footer>
 
   <div class="toast-container" id="toastContainer" aria-live="polite" aria-atomic="false"></div>
-  <audio id="audioSource" preload="none" crossorigin="anonymous"></audio>
 
   <div class="mini-video-dock" id="miniVideoDock">
     <div class="mini-video-header">
-      <span><i data-lucide="tv"></i> Aura Video</span>
+      <span><i data-lucide="disc-3" class="spin-slow"></i> Aura Stream</span>
       <button id="toggleMiniPlayer" title="Minimize / Expand" aria-label="Toggle mini player"><i data-lucide="minus"></i></button>
     </div>
-    <div class="mini-video-body">
+    <div class="mini-video-body" id="miniVideoBody">
       <div id="ytAudioPlayer"></div>
+      <div class="mini-video-overlay" id="miniVideoOverlay" title="Click to play / pause">
+        <canvas id="miniVisualizerCanvas" aria-hidden="true"></canvas>
+        <div class="mini-overlay-shield"></div>
+        <div class="mini-overlay-info">
+          <div class="mini-overlay-pill"><span class="dot-green"></span> Spectrum Active</div>
+          <div class="mini-tap-hint"><i data-lucide="activity"></i> Glass Vis</div>
+        </div>
+      </div>
     </div>
   </div>
   <noscript>AURA needs JavaScript to play music.</noscript>
