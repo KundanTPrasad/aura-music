@@ -131,57 +131,100 @@ DEFAULT_TRENDING = [
     {"videoId": "2v8v10ZMCqQ", "title": "Pehle Bhi Main", "artist": "Vishal Mishra, Raj Shekhar", "album": "ANIMAL", "duration": 250, "durationText": "4:10", "cover": "https://i.ytimg.com/vi/2v8v10ZMCqQ/hqdefault.jpg", "isExplicit": False},
     {"videoId": "RLzC55ai0eo", "title": "Heeriye", "artist": "Jasleen Royal, Arijit Singh, Dulquer Salmaan", "album": "Heeriye", "duration": 194, "durationText": "3:14", "cover": "https://i.ytimg.com/vi/RLzC55ai0eo/hqdefault.jpg", "isExplicit": False},
     {"videoId": "dqt8Z1k0oWQ", "title": "Starboy", "artist": "The Weeknd ft. Daft Punk", "album": "Starboy", "duration": 230, "durationText": "3:50", "cover": "https://i.ytimg.com/vi/dqt8Z1k0oWQ/hqdefault.jpg", "isExplicit": False},
-    {"videoId": "GwgJkH9d84g", "title": "Guli Mata", "artist": "Saad Lamjarred, Shreya Ghoshal", "album": "Guli Mata", "duration": 208, "durationText": "3:28", "cover": "https://i.ytimg.com/vi/GwgJkH9d84g/hqdefault.jpg", "isExplicit": False}
+    {"videoId": "GwgJkH9d84g", "title": "Guli Mata", "artist": "Saad Lamjarred, Shreya Ghoshal", "album": "Guli Mata", "duration": 208, "durationText": "3:28", "cover": "https://i.ytimg.com/vi/GwgJkH9d84g/hqdefault.jpg", "isExplicit": False},
+    {"videoId": "hHuG7FIKgtc", "title": "Mi Amor", "artist": "Sharn, 40k, The Paul", "album": "Mi Amor", "duration": 192, "durationText": "3:12", "cover": "https://i.ytimg.com/vi/hHuG7FIKgtc/hqdefault.jpg", "isExplicit": False},
+    {"videoId": "Y8J5TqX9_oY", "title": "Lover", "artist": "Diljit Dosanjh", "album": "MoonChild Era", "duration": 185, "durationText": "3:05", "cover": "https://i.ytimg.com/vi/Y8J5TqX9_oY/hqdefault.jpg", "isExplicit": False},
+    {"videoId": "cl0a3i2wFcc", "title": "Softly", "artist": "Karan Aujla, Ikky", "album": "Making Memories", "duration": 156, "durationText": "2:36", "cover": "https://i.ytimg.com/vi/cl0a3i2wFcc/hqdefault.jpg", "isExplicit": False},
+    {"videoId": "4tywp83zkmk", "title": "Tauba Tauba", "artist": "Karan Aujla", "album": "Bad Newz", "duration": 206, "durationText": "3:26", "cover": "https://i.ytimg.com/vi/4tywp83zkmk/hqdefault.jpg", "isExplicit": False},
+    {"videoId": "k4yXQkGLeAA", "title": "Space Bound", "artist": "Eminem", "album": "Recovery", "duration": 278, "durationText": "4:38", "cover": "https://i.ytimg.com/vi/k4yXQkGLeAA/hqdefault.jpg", "isExplicit": False},
+    {"videoId": "I_izvAbhExY", "title": "Cruel Summer", "artist": "Taylor Swift", "album": "Lover", "duration": 178, "durationText": "2:58", "cover": "https://i.ytimg.com/vi/I_izvAbhExY/hqdefault.jpg", "isExplicit": False},
+    {"videoId": "fHI8X4893TS", "title": "As It Was", "artist": "Harry Styles", "album": "Harry's House", "duration": 167, "durationText": "2:47", "cover": "https://i.ytimg.com/vi/fHI8X4893TS/hqdefault.jpg", "isExplicit": False},
+    {"videoId": "H5v3kku4y6Q", "title": "Sunflower", "artist": "Post Malone, Swae Lee", "album": "Spider-Man: Into the Spider-Verse", "duration": 158, "durationText": "2:38", "cover": "https://i.ytimg.com/vi/H5v3kku4y6Q/hqdefault.jpg", "isExplicit": False}
 ]
 
 
-def get_stream_from_piped(video_id):
+def search_youtube_direct(query, limit=20):
+    try:
+        url = "https://www.youtube.com/youtubei/v1/search"
+        payload = {
+            "context": {
+                "client": {
+                    "clientName": "WEB",
+                    "clientVersion": "2.20240401.01.00",
+                    "hl": "en",
+                    "gl": "IN"
+                }
+            },
+            "query": query
+        }
+        headers = {"Content-Type": "application/json", "User-Agent": UA}
+        r = requests.post(url, json=payload, headers=headers, timeout=6)
+        if r.status_code != 200:
+            return []
+        data = r.json()
+        sections = data.get("contents", {}).get("twoColumnSearchResultsRenderer", {}).get("primaryContents", {}).get("sectionListRenderer", {}).get("contents", [])
+        out = []
+        for sec in sections:
+            items = sec.get("itemSectionRenderer", {}).get("contents", [])
+            for it in items:
+                vr = it.get("videoRenderer")
+                if not vr:
+                    continue
+                vid = vr.get("videoId")
+                if not vid or not VIDEO_ID.match(vid):
+                    continue
+                title_runs = vr.get("title", {}).get("runs", [])
+                title = title_runs[0].get("text", "") if title_runs else vr.get("title", {}).get("simpleText", "Unknown")
+                owner_runs = vr.get("ownerText", {}).get("runs", [])
+                artist = owner_runs[0].get("text", "") if owner_runs else vr.get("shortBylineText", {}).get("runs", [{}])[0].get("text", "Unknown artist")
+                dur_text = vr.get("lengthText", {}).get("simpleText", "3:30")
+                thumbs_list = vr.get("thumbnail", {}).get("thumbnails", [])
+                cover = thumbs_list[-1].get("url") if thumbs_list else f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
+                out.append({
+                    "videoId": vid,
+                    "title": title,
+                    "artist": artist,
+                    "album": "Single",
+                    "duration": parse_duration(dur_text),
+                    "durationText": dur_text,
+                    "cover": cover,
+                    "isExplicit": False
+                })
+                if len(out) >= limit:
+                    return out
+        return out
+    except Exception as e:
+        log.warning("youtube direct search failed: %s", e)
+        return []
+
+
+def search_invidious(query, limit=20):
     instances = [
-        "https://pipedapi.kavin.rocks",
-        "https://api.piped.private.coffee",
-        "https://pipedapi.drgns.space",
-        "https://pa.il.ax"
+        "https://inv.nadeko.net",
+        "https://invidious.nerdvpn.de",
+        "https://yt.artemislena.eu"
     ]
     for base in instances:
         try:
-            r = requests.get(f"{base}/streams/{video_id}", timeout=5, headers={"User-Agent": UA})
+            r = requests.get(f"{base}/api/v1/search", params={"q": query, "type": "video"}, timeout=5, headers={"User-Agent": UA})
             if r.status_code == 200:
-                data = r.json()
-                audio_streams = data.get("audioStreams", [])
-                if audio_streams:
-                    audio_streams.sort(key=lambda x: (1 if "mp4" in x.get("mimeType", "") else 0, x.get("bitrate", 0)), reverse=True)
-                    best = audio_streams[0]
-                    return {
-                        "url": best["url"],
-                        "headers": {"User-Agent": UA},
-                        "type": best.get("mimeType", "audio/mp4")
-                    }
-        except Exception:
-            continue
-    return None
-
-
-def search_songs_piped(query, limit):
-    instances = ["https://pipedapi.kavin.rocks", "https://api.piped.private.coffee"]
-    for base in instances:
-        try:
-            r = requests.get(f"{base}/search", params={"q": query, "filter": "music_songs"}, timeout=5, headers={"User-Agent": UA})
-            if r.status_code == 200:
-                items = r.json().get("items", [])
+                items = r.json()
+                if not isinstance(items, list):
+                    continue
                 out = []
                 for it in items[:limit]:
-                    vid = it.get("url", "").replace("/watch?v=", "")
+                    vid = it.get("videoId")
                     if not vid or not VIDEO_ID.match(vid):
                         continue
-                    dur = it.get("duration", 0)
+                    dur = it.get("lengthSeconds", 200)
                     out.append({
                         "videoId": vid,
                         "title": it.get("title") or "Unknown title",
-                        "artist": it.get("uploaderName") or "Unknown artist",
+                        "artist": it.get("author") or "Unknown artist",
                         "album": "Single",
-                        "duration": dur if isinstance(dur, int) else parse_duration(str(dur)),
-                        "durationText": str(dur) if isinstance(dur, str) else f"{dur//60}:{dur%60:02d}",
-                        "cover": it.get("thumbnail") or f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
+                        "duration": int(dur),
+                        "durationText": f"{int(dur)//60}:{int(dur)%60:02d}",
+                        "cover": f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
                         "isExplicit": False
                     })
                 if out:
@@ -192,12 +235,26 @@ def search_songs_piped(query, limit):
 
 
 def search_songs(query, limit):
-    key = (query.lower(), limit)
+    key = (query.lower().strip(), limit)
     hit = searches.get(key)
     if hit is not None:
         return hit
+
+    # 1. Official YouTube Direct Search (returns full live YouTube catalog)
+    tracks = search_youtube_direct(query, limit)
+    if tracks:
+        searches.set(key, tracks)
+        return tracks
+
+    # 2. Invidious API
+    tracks = search_invidious(query, limit)
+    if tracks:
+        searches.set(key, tracks)
+        return tracks
+
+    # 3. YouTube Music
     try:
-        raw = ytmusic.search(query, filter="songs", limit=limit)
+        raw = ytmusic.search(query, limit=limit)
         tracks = format_tracks(raw)
         if tracks:
             searches.set(key, tracks)
@@ -205,11 +262,13 @@ def search_songs(query, limit):
     except Exception as e:
         log.warning("ytmusic search failed: %s", e)
 
-    piped_tracks = search_songs_piped(query, limit)
-    if piped_tracks:
-        searches.set(key, piped_tracks)
-        return piped_tracks
+    # 4. Piped API
+    tracks = search_songs_piped(query, limit)
+    if tracks:
+        searches.set(key, tracks)
+        return tracks
 
+    # 5. Local curated search
     q = query.lower()
     local = [t for t in DEFAULT_TRENDING if q in t["title"].lower() or q in t["artist"].lower()]
     if local:
@@ -267,13 +326,32 @@ def api_suggestions():
     q = request.args.get("q", "").strip()[:100]
     if len(q) < 2:
         return jsonify(suggestions=[], songs=[])
+    suggestions = []
     try:
-        sugg = pool.submit(ytmusic.get_search_suggestions, q)
-        songs = pool.submit(search_songs, q, 4)
-        return jsonify(query=q, suggestions=(sugg.result() or [])[:6], songs=songs.result()[:4])
-    except Exception as e:
-        log.warning("suggestions failed: %s", e)
-        return jsonify(suggestions=[], songs=[], error="suggestions unavailable"), 502
+        r = requests.get(
+            "https://suggestqueries.google.com/complete/search",
+            params={"client": "firefox", "ds": "yt", "q": q},
+            headers={"User-Agent": UA},
+            timeout=3
+        )
+        if r.status_code == 200:
+            suggestions = (r.json()[1] or [])[:6]
+    except Exception:
+        pass
+
+    if not suggestions:
+        try:
+            suggestions = (ytmusic.get_search_suggestions(q) or [])[:6]
+        except Exception:
+            pass
+
+    songs = []
+    try:
+        songs = search_songs(q, 4)
+    except Exception:
+        pass
+
+    return jsonify(query=q, suggestions=suggestions, songs=songs)
 
 
 @app.route("/api/search")

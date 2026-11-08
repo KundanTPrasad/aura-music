@@ -317,8 +317,24 @@ function createYTPlayer() {
             step(1, true);
           }
         },
-        onError: (err) => {
+        onError: async (err) => {
           console.warn("YouTube player code:", err.data);
+          const cur = state.current;
+          if ((err.data === 150 || err.data === 101) && cur && !cur._retried) {
+            cur._retried = true;
+            toast(`Finding audio version of “${cur.title}”…`, "disc");
+            try {
+              const res = await api(`/api/search?q=${encodeURIComponent(cur.title + " audio")}&limit=5`);
+              const alt = (res.tracks || []).find(x => x.videoId !== cur.videoId);
+              if (alt) {
+                state.current = { ...alt, _retried: true };
+                updatePlayerUI();
+                ytPlayer.loadVideoById(alt.videoId);
+                ytPlayer.playVideo();
+                return;
+              }
+            } catch (_) {}
+          }
           if (++state.errors <= 2) {
             toast("Track unavailable. Skipping…", "alert-circle");
             setTimeout(() => step(1, true), 800);
