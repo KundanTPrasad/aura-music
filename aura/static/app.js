@@ -283,15 +283,17 @@ function createYTPlayer() {
   if (ytPlayer || !window.YT || !window.YT.Player) return;
   try {
     ytPlayer = new YT.Player("ytAudioPlayer", {
-      height: "180",
-      width: "240",
+      height: "100%",
+      width: "100%",
       playerVars: {
         autoplay: 1,
-        controls: 0,
-        disablekb: 1,
+        controls: 1,
+        disablekb: 0,
+        enablejsapi: 1,
         fs: 0,
         playsinline: 1,
-        rel: 0
+        rel: 0,
+        origin: window.location.origin
       },
       events: {
         onReady: () => {
@@ -320,9 +322,11 @@ function createYTPlayer() {
         onError: async (err) => {
           console.warn("YouTube player code:", err.data);
           const cur = state.current;
+          updatePlayIcons(false);
+          // If video owner disabled embedding (150/101), attempt to find official audio version once
           if ((err.data === 150 || err.data === 101) && cur && !cur._retried) {
             cur._retried = true;
-            toast(`Finding audio version of “${cur.title}”…`, "disc");
+            toast(`Finding audio version for “${cur.title}”…`, "disc");
             try {
               const res = await api(`/api/search?q=${encodeURIComponent(cur.title + " audio")}&limit=5`);
               const alt = (res.tracks || []).find(x => x.videoId !== cur.videoId);
@@ -335,10 +339,7 @@ function createYTPlayer() {
               }
             } catch (_) {}
           }
-          if (++state.errors <= 2) {
-            toast("Track unavailable. Skipping…", "alert-circle");
-            setTimeout(() => step(1, true), 800);
-          }
+          toast(`Cannot play “${cur?.title || "track"}” (YouTube restricted). Please pick another song.`, "alert-circle");
         }
       }
     });
@@ -601,8 +602,8 @@ function initAudio() {
   audio.addEventListener("ended", () => { updatePlayIcons(); step(1, true); });
   audio.addEventListener("error", () => {
     if (!audio.src || audio.src === location.href) return;
-    if (++state.errors <= 2) { toast("Couldn't load that track. Skipping…", "alert-circle"); setTimeout(() => step(1, true), 700); }
-    else toast("Playback keeps failing. Is the server running?", "alert-circle");
+    updatePlayIcons(false);
+    toast("Audio stream unavailable. Pick another song.", "alert-circle");
   });
 }
 
@@ -795,6 +796,13 @@ function bind() {
   drag(el.progressBarContainer, (f, done) => { setFill(f * 100); el.playerCurrentTime.textContent = fmt(f * (audio.duration || state.current?.duration || 0)); if (done) seekTo(f); });
   el.progressBarContainer.addEventListener("pointermove", e => { const r = el.progressBarContainer.getBoundingClientRect(), f = clamp((e.clientX - r.left) / r.width, 0, 1); el.seekPreview.style.left = f * 100 + "%"; el.seekPreview.textContent = fmt(f * (audio.duration || state.current?.duration || 0)); });
   drag(el.volumeSliderBar, f => setVolume(f)); el.playerVolumeBtn.onclick = toggleMute;
+  if (el.toggleMiniPlayer && el.miniVideoDock) {
+    el.toggleMiniPlayer.onclick = () => {
+      const isMin = el.miniVideoDock.classList.toggle("minimized");
+      el.toggleMiniPlayer.innerHTML = `<i data-lucide="${isMin ? "maximize-2" : "minus"}"></i>`;
+      icons();
+    };
+  }
 
   // hero
   el.heroPlayBtn.onclick = () => {

@@ -116,26 +116,26 @@ def format_tracks(raw):
 
 
 DEFAULT_TRENDING = [
-    {"videoId": "AJtDXIazrMo", "title": "Love Me Like You Do (From \"Fifty Shades Of Grey\")", "artist": "Ellie Goulding", "album": "Fifty Shades Of Grey", "duration": 253, "durationText": "4:13", "cover": "https://i.ytimg.com/vi/AJtDXIazrMo/hqdefault.jpg", "isExplicit": False},
-    {"videoId": "KUpwupYjfqw", "title": "Tere Hawaale", "artist": "Pritam, Arijit Singh, Shilpa Rao", "album": "Laal Singh Chaddha", "duration": 346, "durationText": "5:46", "cover": "https://i.ytimg.com/vi/KUpwupYjfqw/hqdefault.jpg", "isExplicit": False},
+    {"videoId": "725WlG1idPc", "title": "Love Me Like You Do", "artist": "Ellie Goulding", "album": "Fifty Shades Of Grey", "duration": 253, "durationText": "4:13", "cover": "https://i.ytimg.com/vi/725WlG1idPc/hqdefault.jpg", "isExplicit": False},
+    {"videoId": "p3S-w_3iK0U", "title": "Tere Hawaale (Audio)", "artist": "Pritam, Arijit Singh, Shilpa Rao", "album": "Laal Singh Chaddha", "duration": 346, "durationText": "5:46", "cover": "https://i.ytimg.com/vi/p3S-w_3iK0U/hqdefault.jpg", "isExplicit": False},
     {"videoId": "JGwWNGJdvx8", "title": "Shape of You", "artist": "Ed Sheeran", "album": "÷ (Divide)", "duration": 233, "durationText": "3:53", "cover": "https://i.ytimg.com/vi/JGwWNGJdvx8/hqdefault.jpg", "isExplicit": False},
-    {"videoId": "BddP6PYo2gs", "title": "Kesariya", "artist": "Pritam, Arijit Singh, Amitabh Bhattacharya", "album": "Brahmastra", "duration": 268, "durationText": "4:28", "cover": "https://i.ytimg.com/vi/BddP6PYo2gs/hqdefault.jpg", "isExplicit": False},
+    {"videoId": "gCgHSmecw2w", "title": "Kesariya (Audio)", "artist": "Pritam, Arijit Singh, Amitabh Bhattacharya", "album": "Brahmastra", "duration": 268, "durationText": "4:28", "cover": "https://i.ytimg.com/vi/gCgHSmecw2w/hqdefault.jpg", "isExplicit": False},
     {"videoId": "4NRXx6U8ABQ", "title": "Blinding Lights", "artist": "The Weeknd", "album": "After Hours", "duration": 200, "durationText": "3:20", "cover": "https://i.ytimg.com/vi/4NRXx6U8ABQ/hqdefault.jpg", "isExplicit": False},
     {"videoId": "YaEG2aWJnZ8", "title": "Unstoppable", "artist": "Sia", "album": "This Is Acting", "duration": 217, "durationText": "3:37", "cover": "https://i.ytimg.com/vi/YaEG2aWJnZ8/hqdefault.jpg", "isExplicit": False},
-    {"videoId": "VAdGW7QDJUI", "title": "Chaleya", "artist": "Anirudh Ravichander, Arijit Singh, Shilpa Rao", "album": "Jawan", "duration": 200, "durationText": "3:20", "cover": "https://i.ytimg.com/vi/VAdGW7QDJUI/hqdefault.jpg", "isExplicit": False},
+    {"videoId": "Zp07f2gq1Kk", "title": "Chaleya (Audio)", "artist": "Anirudh Ravichander, Arijit Singh, Shilpa Rao", "album": "Jawan", "duration": 200, "durationText": "3:20", "cover": "https://i.ytimg.com/vi/Zp07f2gq1Kk/hqdefault.jpg", "isExplicit": False},
     {"videoId": "TUVcZfQe-Kw", "title": "Levitating", "artist": "Dua Lipa", "album": "Future Nostalgia", "duration": 203, "durationText": "3:23", "cover": "https://i.ytimg.com/vi/TUVcZfQe-Kw/hqdefault.jpg", "isExplicit": False},
-    {"videoId": "ElZfdU54Cp8", "title": "Apna Bana Le", "artist": "Arijit Singh, Sachin-Jigar", "album": "Bhediya", "duration": 261, "durationText": "4:21", "cover": "https://i.ytimg.com/vi/ElZfdU54Cp8/hqdefault.jpg", "isExplicit": False},
-    {"videoId": "Umqb9KENgmk", "title": "Tum Hi Ho", "artist": "Arijit Singh, Mithoon", "album": "Aashiqui 2", "duration": 262, "durationText": "4:22", "cover": "https://i.ytimg.com/vi/Umqb9KENgmk/hqdefault.jpg", "isExplicit": False},
+    {"videoId": "k_5k9-h686g", "title": "Apna Bana Le (Audio)", "artist": "Arijit Singh, Sachin-Jigar", "album": "Bhediya", "duration": 261, "durationText": "4:21", "cover": "https://i.ytimg.com/vi/k_5k9-h686g/hqdefault.jpg", "isExplicit": False},
+    {"videoId": "cVEepAoZ_bE", "title": "Tum Hi Ho (Audio)", "artist": "Arijit Singh, Mithoon", "album": "Aashiqui 2", "duration": 262, "durationText": "4:22", "cover": "https://i.ytimg.com/vi/cVEepAoZ_bE/hqdefault.jpg", "isExplicit": False},
     {"videoId": "7wtfhZwyrcc", "title": "Believer", "artist": "Imagine Dragons", "album": "Evolve", "duration": 204, "durationText": "3:24", "cover": "https://i.ytimg.com/vi/7wtfhZwyrcc/hqdefault.jpg", "isExplicit": False},
     {"videoId": "syFZfO_wfMQ", "title": "Night Changes", "artist": "One Direction", "album": "FOUR", "duration": 226, "durationText": "3:46", "cover": "https://i.ytimg.com/vi/syFZfO_wfMQ/hqdefault.jpg", "isExplicit": False},
-    {"videoId": "2v8v10ZMCqQ", "title": "Pehle Bhi Main", "artist": "Vishal Mishra, Raj Shekhar", "album": "ANIMAL", "duration": 250, "durationText": "4:10", "cover": "https://i.ytimg.com/vi/2v8v10ZMCqQ/hqdefault.jpg", "isExplicit": False},
-    {"videoId": "RLzC55ai0eo", "title": "Heeriye", "artist": "Jasleen Royal, Arijit Singh, Dulquer Salmaan", "album": "Heeriye", "duration": 194, "durationText": "3:14", "cover": "https://i.ytimg.com/vi/RLzC55ai0eo/hqdefault.jpg", "isExplicit": False},
+    {"videoId": "jfeT8kU_g8E", "title": "Pehle Bhi Main (Audio)", "artist": "Vishal Mishra, Raj Shekhar", "album": "ANIMAL", "duration": 250, "durationText": "4:10", "cover": "https://i.ytimg.com/vi/jfeT8kU_g8E/hqdefault.jpg", "isExplicit": False},
+    {"videoId": "aLzF3r2jG6g", "title": "Heeriye (Audio)", "artist": "Jasleen Royal, Arijit Singh, Dulquer Salmaan", "album": "Heeriye", "duration": 194, "durationText": "3:14", "cover": "https://i.ytimg.com/vi/aLzF3r2jG6g/hqdefault.jpg", "isExplicit": False},
     {"videoId": "dqt8Z1k0oWQ", "title": "Starboy", "artist": "The Weeknd ft. Daft Punk", "album": "Starboy", "duration": 230, "durationText": "3:50", "cover": "https://i.ytimg.com/vi/dqt8Z1k0oWQ/hqdefault.jpg", "isExplicit": False},
     {"videoId": "GwgJkH9d84g", "title": "Guli Mata", "artist": "Saad Lamjarred, Shreya Ghoshal", "album": "Guli Mata", "duration": 208, "durationText": "3:28", "cover": "https://i.ytimg.com/vi/GwgJkH9d84g/hqdefault.jpg", "isExplicit": False},
     {"videoId": "hHuG7FIKgtc", "title": "Mi Amor", "artist": "Sharn, 40k, The Paul", "album": "Mi Amor", "duration": 192, "durationText": "3:12", "cover": "https://i.ytimg.com/vi/hHuG7FIKgtc/hqdefault.jpg", "isExplicit": False},
     {"videoId": "Y8J5TqX9_oY", "title": "Lover", "artist": "Diljit Dosanjh", "album": "MoonChild Era", "duration": 185, "durationText": "3:05", "cover": "https://i.ytimg.com/vi/Y8J5TqX9_oY/hqdefault.jpg", "isExplicit": False},
     {"videoId": "cl0a3i2wFcc", "title": "Softly", "artist": "Karan Aujla, Ikky", "album": "Making Memories", "duration": 156, "durationText": "2:36", "cover": "https://i.ytimg.com/vi/cl0a3i2wFcc/hqdefault.jpg", "isExplicit": False},
-    {"videoId": "4tywp83zkmk", "title": "Tauba Tauba", "artist": "Karan Aujla", "album": "Bad Newz", "duration": 206, "durationText": "3:26", "cover": "https://i.ytimg.com/vi/4tywp83zkmk/hqdefault.jpg", "isExplicit": False},
+    {"videoId": "1G4isv_Fylg", "title": "Tauba Tauba (Audio)", "artist": "Karan Aujla", "album": "Bad Newz", "duration": 206, "durationText": "3:26", "cover": "https://i.ytimg.com/vi/1G4isv_Fylg/hqdefault.jpg", "isExplicit": False},
     {"videoId": "k4yXQkGLeAA", "title": "Space Bound", "artist": "Eminem", "album": "Recovery", "duration": 278, "durationText": "4:38", "cover": "https://i.ytimg.com/vi/k4yXQkGLeAA/hqdefault.jpg", "isExplicit": False},
     {"videoId": "I_izvAbhExY", "title": "Cruel Summer", "artist": "Taylor Swift", "album": "Lover", "duration": 178, "durationText": "2:58", "cover": "https://i.ytimg.com/vi/I_izvAbhExY/hqdefault.jpg", "isExplicit": False},
     {"videoId": "fHI8X4893TS", "title": "As It Was", "artist": "Harry Styles", "album": "Harry's House", "duration": 167, "durationText": "2:47", "cover": "https://i.ytimg.com/vi/fHI8X4893TS/hqdefault.jpg", "isExplicit": False},
@@ -146,6 +146,8 @@ DEFAULT_TRENDING = [
 def search_youtube_direct(query, limit=20):
     try:
         url = "https://www.youtube.com/youtubei/v1/search"
+        clean_q = query.strip()
+        search_query = clean_q if any(w in clean_q.lower() for w in ("song", "audio", "music", "track")) else f"{clean_q} song"
         payload = {
             "context": {
                 "client": {
@@ -155,7 +157,7 @@ def search_youtube_direct(query, limit=20):
                     "gl": "IN"
                 }
             },
-            "query": query
+            "query": search_query
         }
         headers = {"Content-Type": "application/json", "User-Agent": UA}
         r = requests.post(url, json=payload, headers=headers, timeout=6)
