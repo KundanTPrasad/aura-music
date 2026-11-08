@@ -1,2 +1,1 @@
-web: gunicorn --chdir aura server:app -b 0.0.0.0:$PORT -w 2 --threads 4 -t 120
-
+web: gunicorn --chdir aura server:app -b 0.0.0.0:$PORT -w 1 --threads 8 -t 120
