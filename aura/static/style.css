@@ -777,7 +777,7 @@
     justify-content: flex-end;
     background: linear-gradient(180deg, rgba(8, 10, 20, 0.25) 0%, rgba(8, 10, 20, 0.8) 100%);
     pointer-events: auto; /* All clicks land on overlay, never on iframe */
-    cursor: pointer;
+    cursor: default;
   }
   #heroVisualizerCanvas {
     position: absolute;

@@ -250,14 +250,14 @@ function renderQueue() {
 }
 function renderStatic() {
   const follow = a => `<button class="mini-artist-btn${state.following.includes(a.id) ? " following" : ""}" data-act="follow" data-id="${a.id}">${state.following.includes(a.id) ? "Following" : "Follow"}</button>`;
-  el.miniArtistsList.innerHTML = ARTISTS.map(a => `<div class="mini-artist-row" data-act="query" data-q="${a.name}" tabindex="0"><div class="mini-artist-info"><img class="mini-artist-avatar" src="${a.img}" alt="" loading="lazy"><div><div class="mini-artist-name">${a.name}</div><div class="mini-artist-genre">${a.genre}</div></div></div>${follow(a)}</div>`).join("");
-  el.artistsFullGrid.innerHTML = ARTISTS.map(a => `<div class="artist-page-card glass-panel" data-act="query" data-q="${a.name}" tabindex="0"><img class="artist-avatar-lg" src="${a.img}" alt="" loading="lazy"><h3 style="font-size:1.1rem;font-weight:700">${a.name}</h3><p style="font-size:.78rem;color:var(--text-tertiary);margin:4px 0 12px">${a.fans}</p>${follow(a)}</div>`).join("");
+  if (el.miniArtistsList) el.miniArtistsList.innerHTML = ARTISTS.map(a => `<div class="mini-artist-row" data-act="query" data-q="${a.name}" tabindex="0"><div class="mini-artist-info"><img class="mini-artist-avatar" src="${a.img}" alt="" loading="lazy"><div><div class="mini-artist-name">${a.name}</div><div class="mini-artist-genre">${a.genre}</div></div></div>${follow(a)}</div>`).join("");
+  if (el.artistsFullGrid) el.artistsFullGrid.innerHTML = ARTISTS.map(a => `<div class="artist-page-card glass-panel" data-act="query" data-q="${a.name}" tabindex="0"><img class="artist-avatar-lg" src="${a.img}" alt="" loading="lazy"><h3 style="font-size:1.1rem;font-weight:700">${a.name}</h3><p style="font-size:.78rem;color:var(--text-tertiary);margin:4px 0 12px">${a.fans}</p>${follow(a)}</div>`).join("");
 }
 function renderOnce() {
-  el.playlistsSlider.innerHTML = PLAYLISTS.map(p => `<div class="playlist-glass-card" data-act="query" data-q="${esc(p.q)}" tabindex="0"><div class="card-artwork-box"><img class="card-artwork-img" src="${p.cover}" alt="" loading="lazy"><button class="card-play-hover" aria-label="Play ${p.title}"><i data-lucide="play" class="fill-current"></i></button></div><h3 class="card-info-title">${p.title}</h3><p class="card-info-desc">${p.desc}</p></div>`).join("");
-  el.genreGrid.innerHTML = GENRES.slice(0, 6).map(g => `<div class="genre-tile ${g.cls}" data-act="query" data-q="${esc(g.q)}" tabindex="0"><div class="genre-bg-glow"></div><span class="genre-name">${g.name}</span><span class="genre-stat">${g.stat}</span></div>`).join("");
-  el.fullMoodCategoryGrid.innerHTML = GENRES.map(g => `<div class="mood-card-full ${g.cls}" data-act="query" data-q="${esc(g.q)}" tabindex="0"><div class="genre-name">${g.name}</div><div class="genre-stat">${g.stat}</div></div>`).join("");
-  el.radioStationsGrid.innerHTML = STATIONS.map(s => `<div class="radio-station-card glass-panel"><div class="radio-station-top"><img class="radio-station-thumb" src="${s.img}" alt="" loading="lazy"><div><h4>${s.title}</h4><span style="font-size:.75rem;color:#10b981">● Live mix</span></div></div><button class="glass-btn btn-primary-gradient" data-act="query" data-q="${esc(s.q)}"><i data-lucide="radio"></i> Tune in</button></div>`).join("");
+  if (el.playlistsSlider) el.playlistsSlider.innerHTML = PLAYLISTS.map(p => `<div class="playlist-glass-card" data-act="query" data-q="${esc(p.q)}" tabindex="0"><div class="card-artwork-box"><img class="card-artwork-img" src="${p.cover}" alt="" loading="lazy"><button class="card-play-hover" aria-label="Play ${p.title}"><i data-lucide="play" class="fill-current"></i></button></div><h3 class="card-info-title">${p.title}</h3><p class="card-info-desc">${p.desc}</p></div>`).join("");
+  if (el.genreGrid) el.genreGrid.innerHTML = GENRES.slice(0, 6).map(g => `<div class="genre-tile ${g.cls}" data-act="query" data-q="${esc(g.q)}" tabindex="0"><div class="genre-bg-glow"></div><span class="genre-name">${g.name}</span><span class="genre-stat">${g.stat}</span></div>`).join("");
+  if (el.fullMoodCategoryGrid) el.fullMoodCategoryGrid.innerHTML = GENRES.map(g => `<div class="mood-card-full ${g.cls}" data-act="query" data-q="${esc(g.q)}" tabindex="0"><div class="genre-name">${g.name}</div><div class="genre-stat">${g.stat}</div></div>`).join("");
+  if (el.radioStationsGrid) el.radioStationsGrid.innerHTML = STATIONS.map(s => `<div class="radio-station-card glass-panel"><div class="radio-station-top"><img class="radio-station-thumb" src="${s.img}" alt="" loading="lazy"><div><h4>${s.title}</h4><span style="font-size:.75rem;color:#10b981">● Live mix</span></div></div><button class="glass-btn btn-primary-gradient" data-act="query" data-q="${esc(s.q)}"><i data-lucide="radio"></i> Tune in</button></div>`).join("");
 }
 function syncNowPlaying() {
   const id = state.current?.videoId;
@@ -279,15 +279,37 @@ let ytReady = false;
 let ytTicker = null;
 let pendingTrack = null;
 let loadedId = null; // videoId currently loaded in the iframe
+let lastPlayTime = 0;
 
 function playInPlayer(t) {
   if (!t?.videoId) return;
+
+  // If this track is already playing smoothly, do not reload it (prevents 1-2s freeze and replay)
+  if (loadedId === t.videoId && ytReady && ytPlayer && typeof ytPlayer.getPlayerState === "function") {
+    try {
+      const s = ytPlayer.getPlayerState();
+      if (s === 1) return; // already playing smoothly
+      if (s === 2 || s === -1 || s === 5) {
+        ytPlayer.playVideo();
+        return;
+      }
+    } catch (_) {}
+  }
+
+  // Prevent duplicate load calls firing within 800ms
+  const now = Date.now();
+  if (loadedId === t.videoId && now - lastPlayTime < 800) return;
+  lastPlayTime = now;
   loadedId = t.videoId;
+
   if (ytPlayer && ytReady && typeof ytPlayer.loadVideoById === "function") {
     try {
-      ytPlayer.loadVideoById(t.videoId);
+      // loadVideoById automatically starts playback. Calling playVideo() simultaneously causes duplicate play race conditions.
+      ytPlayer.loadVideoById({
+        videoId: t.videoId,
+        startSeconds: 0
+      });
       ytPlayer.setVolume(state.muted ? 0 : Math.round(state.volume * 100));
-      ytPlayer.playVideo();
       startYtTicker();
     } catch (e) {
       console.warn("loadVideoById error:", e);
@@ -306,6 +328,7 @@ function createYTPlayer() {
     ytPlayer = new YT.Player("ytAudioPlayer", {
       width: "100%",
       height: "100%",
+      host: "https://www.youtube.com",
       playerVars: {
         autoplay: 1,
         controls: 0,
@@ -313,7 +336,8 @@ function createYTPlayer() {
         enablejsapi: 1,
         fs: 0,
         playsinline: 1,
-        rel: 0
+        rel: 0,
+        origin: window.location.origin
       },
       events: {
         onReady: () => {
@@ -514,11 +538,17 @@ function playTrack(t, list, back = false) {
 }
 function togglePlay() {
   if (!state.current) return state.tracks[0] && playTrack(state.tracks[0], state.tracks);
-  // If the iframe has this track loaded, just pause/resume. Otherwise (e.g. after reload) load it.
+  // If the iframe has this track loaded, pause/resume directly
   if (ytReady && ytPlayer && loadedId === state.current.videoId) {
     try {
-      if (ytPlayer.getPlayerState() === 1) ytPlayer.pauseVideo();
-      else ytPlayer.playVideo();
+      const s = ytPlayer.getPlayerState?.();
+      if (s === 1) {
+        ytPlayer.pauseVideo();
+        updatePlayIcons(false);
+      } else {
+        ytPlayer.playVideo();
+        updatePlayIcons(true);
+      }
       return;
     } catch (_) {}
   }
@@ -685,7 +715,7 @@ function runQuery(q) { setTab("home"); runSearch(q); el.mainContent.scrollTo({ t
 function clearSearch() { el.globalSearchInput.value = ""; el.clearSearchBtn.classList.add("hide"); hideDrop(); state.results = []; renderJump(); }
 
 // ───────── Routing ─────────
-const TABS = ["home", "charts", "genres", "radio", "library", "favorites", "artists", "history"];
+const TABS = ["home", "charts", "library", "favorites", "history"];
 function setTab(id) {
   if (!TABS.includes(id)) id = "home"; state.tab = id;
   $$(".nav-item").forEach(n => n.classList.toggle("active", n.dataset.tab === id));
@@ -792,16 +822,13 @@ function bind() {
   el.progressBarContainer.addEventListener("pointermove", e => { const r = el.progressBarContainer.getBoundingClientRect(), f = clamp((e.clientX - r.left) / r.width, 0, 1); el.seekPreview.style.left = f * 100 + "%"; el.seekPreview.textContent = fmt(f * currentDuration()); });
   drag(el.volumeSliderBar, f => setVolume(f)); el.playerVolumeBtn.onclick = toggleMute;
 
-  // hero player: tap to toggle play/pause while swallowing clicks so iframe cannot be touched
+  // hero player: shield and spectrum - clicking does NOT pause or play the song. Swallows all clicks/touches so YouTube iframe cannot be clicked and spectrum does not trigger playback.
   if (el.heroPlayerOverlay) {
-    el.heroPlayerOverlay.addEventListener("click", e => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (state.current) togglePlay();
-      else if (state.tracks[0]) playTrack(state.tracks[0], state.tracks);
-    });
-    ["dblclick", "contextmenu", "touchstart"].forEach(ev =>
-      el.heroPlayerOverlay.addEventListener(ev, e => { e.preventDefault(); e.stopPropagation(); }, { passive: false }));
+    ["click", "dblclick", "contextmenu", "touchstart", "pointerdown", "mousedown"].forEach(ev =>
+      el.heroPlayerOverlay.addEventListener(ev, e => {
+        e.preventDefault();
+        e.stopPropagation();
+      }, { passive: false }));
   }
 
   // hero

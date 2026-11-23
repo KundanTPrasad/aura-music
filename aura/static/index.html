@@ -37,8 +37,6 @@
         <ul class="nav-list">
           <li class="nav-item active" data-tab="home"><a href="#home"><i data-lucide="compass"></i><span>Explore</span></a><span class="nav-pill">HOT</span></li>
           <li class="nav-item" data-tab="charts"><a href="#charts"><i data-lucide="trending-up"></i><span>Top Charts</span></a></li>
-          <li class="nav-item" data-tab="genres"><a href="#genres"><i data-lucide="layers"></i><span>Moods</span></a></li>
-          <li class="nav-item" data-tab="radio"><a href="#radio"><i data-lucide="radio"></i><span>Radio</span></a><span class="live-dot"></span></li>
         </ul>
       </nav>
       <nav class="nav-section" aria-label="Library">
@@ -46,16 +44,9 @@
         <ul class="nav-list">
           <li class="nav-item" data-tab="library"><a href="#library"><i data-lucide="library"></i><span>Playlists</span></a></li>
           <li class="nav-item" data-tab="favorites"><a href="#favorites"><i data-lucide="heart"></i><span>Liked Songs</span></a><span class="nav-count" id="likedCountBadge">0</span></li>
-          <li class="nav-item" data-tab="artists"><a href="#artists"><i data-lucide="mic-2"></i><span>Artists</span></a></li>
           <li class="nav-item" data-tab="history"><a href="#history"><i data-lucide="history"></i><span>Recent Activity</span></a></li>
         </ul>
       </nav>
-      <div class="sidebar-vip-card glass-panel">
-        <div class="vip-glow"></div>
-        <div class="vip-header"><i data-lucide="sparkles" class="vip-icon"></i><span class="vip-badge">AURA PRO</span></div>
-        <p class="vip-desc">Unlock 24-bit lossless audio and the realtime 3D visualizer.</p>
-        <button class="glass-btn btn-primary-gradient w-100">Upgrade free</button>
-      </div>
     </aside>
 
     <div class="main-container">
@@ -64,7 +55,7 @@
           <button class="icon-btn mobile-menu-toggle" id="openSidebarBtn" aria-label="Open menu"><i data-lucide="menu"></i></button>
           <div class="glass-search-wrapper" id="searchWrapper" role="search">
             <i data-lucide="search" class="search-icon"></i>
-            <input type="search" id="globalSearchInput" placeholder="Search tracks, artists, moods…" autocomplete="off" spellcheck="false" aria-label="Search" role="combobox" aria-expanded="false" aria-controls="searchDropdownPanel">
+            <input type="search" id="globalSearchInput" placeholder="Search tracks, albums, playlists…" autocomplete="off" spellcheck="false" aria-label="Search" role="combobox" aria-expanded="false" aria-controls="searchDropdownPanel">
             <kbd class="search-shortcut hide-mobile">/</kbd>
             <button class="clear-search-btn hide" id="clearSearchBtn" aria-label="Clear search"><i data-lucide="x"></i></button>
             <div class="search-dropdown-panel hide" id="searchDropdownPanel" role="listbox">
@@ -122,7 +113,7 @@
             <div class="hero-player-container hide-mobile" id="heroPlayerContainer">
               <div class="hero-player-box">
                 <div id="ytAudioPlayer"></div>
-                <div class="hero-player-overlay" id="heroPlayerOverlay" title="Tap to toggle playback">
+                <div class="hero-player-overlay" id="heroPlayerOverlay">
                   <canvas id="heroVisualizerCanvas" width="380" height="190" aria-hidden="true"></canvas>
                   <div class="hero-player-shield"></div>
                   <div class="hero-player-legend">
@@ -139,35 +130,15 @@
             <div class="quick-jump-grid" id="quickJumpGrid"></div>
           </div>
 
-          <div class="section-block dual-layout">
-            <div class="column-primary">
-              <div class="section-header">
-                <div><h2 class="section-title"><i data-lucide="bar-chart-2"></i> Trending now</h2><p class="section-sub">Most streamed this week</p></div>
-              </div>
-              <div class="glass-track-table-container">
-                <table class="glass-track-table">
-                  <thead><tr><th class="th-num">#</th><th class="th-track">Title</th><th class="th-album hide-mobile">Album</th><th class="th-plays hide-mobile">Length</th><th class="th-time"><i data-lucide="clock" class="th-icon"></i></th><th class="th-action"></th></tr></thead>
-                  <tbody id="trendingTracklist"></tbody>
-                </table>
-              </div>
+          <div class="section-block">
+            <div class="section-header">
+              <div><h2 class="section-title"><i data-lucide="bar-chart-2"></i> Trending now</h2><p class="section-sub">Most streamed this week</p></div>
             </div>
-            <div class="column-secondary">
-              <div class="section-header"><h2 class="section-title"><i data-lucide="radio"></i> Aura frequency</h2></div>
-              <div class="mood-frequency-card glass-panel">
-                <div class="frequency-art-wrapper">
-                  <img src="https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=600&q=80" alt="" class="freq-img">
-                  <div class="freq-badge-live">LIVE CURATION</div>
-                  <button class="floating-play-trigger" data-act="query" data-q="Prism synthwave ambient" aria-label="Play Prism Synthetics"><i data-lucide="play" class="fill-current"></i></button>
-                </div>
-                <h3 class="freq-title">Prism Synthetics Vol. 4</h3>
-                <p class="freq-desc">Binaural pacing for long focus sessions.</p>
-                <div class="frequency-stats"><span><i data-lucide="users"></i> 34,290 listening</span><span><i data-lucide="zap"></i> 132 BPM</span></div>
-                <div class="station-tags"><span class="station-tag">#CyberAmbient</span><span class="station-tag">#Synthwave</span><span class="station-tag">#Focus</span></div>
-              </div>
-              <div class="mini-artist-list-card glass-panel mt-4">
-                <h3 class="mini-card-title"><i data-lucide="award"></i> Featured creators</h3>
-                <div class="mini-artists" id="miniArtistsList"></div>
-              </div>
+            <div class="glass-track-table-container">
+              <table class="glass-track-table">
+                <thead><tr><th class="th-num">#</th><th class="th-track">Title</th><th class="th-album hide-mobile">Album</th><th class="th-plays hide-mobile">Length</th><th class="th-time"><i data-lucide="clock" class="th-icon"></i></th><th class="th-action"></th></tr></thead>
+                <tbody id="trendingTracklist"></tbody>
+              </table>
             </div>
           </div>
 
@@ -178,11 +149,6 @@
             </div>
             <div class="glass-card-slider" id="playlistsSlider"></div>
           </div>
-
-          <div class="section-block">
-            <div class="section-header"><h2 class="section-title"><i data-lucide="layers"></i> Sonic dimensions</h2></div>
-            <div class="genre-grid" id="genreGrid"></div>
-          </div>
         </section>
 
         <section class="tab-pane" id="tab-charts">
@@ -190,16 +156,6 @@
           <div class="glass-track-table-container mt-4"><table class="glass-track-table">
             <thead><tr><th class="th-num">Rank</th><th class="th-track">Track</th><th class="th-album">Album</th><th class="th-plays">Trend</th><th class="th-time">Time</th><th class="th-action"></th></tr></thead>
             <tbody id="chartsFullTracklist"></tbody></table></div>
-        </section>
-
-        <section class="tab-pane" id="tab-genres">
-          <div class="section-header mb-4"><div><h1 class="page-main-heading">Moods &amp; dimensions</h1><p class="section-sub">Pick a state of mind</p></div></div>
-          <div class="mood-category-grid" id="fullMoodCategoryGrid"></div>
-        </section>
-
-        <section class="tab-pane" id="tab-radio">
-          <div class="radio-banner glass-panel"><div class="radio-badge"><span class="live-dot"></span> ALWAYS ON</div><h2>Aura stations</h2><p>Endless mixes built from live search.</p></div>
-          <div class="radio-stations-grid mt-4" id="radioStationsGrid"></div>
         </section>
 
         <section class="tab-pane" id="tab-library">
@@ -224,11 +180,6 @@
           <div class="glass-track-table-container mt-4"><table class="glass-track-table">
             <thead><tr><th class="th-num">#</th><th class="th-track">Title</th><th class="th-album">Album</th><th class="th-time">Time</th><th class="th-action"></th></tr></thead>
             <tbody id="likedSongsTracklist"></tbody></table></div>
-        </section>
-
-        <section class="tab-pane" id="tab-artists">
-          <div class="section-header mb-4"><div><h1 class="page-main-heading">Artists</h1><p class="section-sub">Follow the sounds you love</p></div></div>
-          <div class="artists-grid-page" id="artistsFullGrid"></div>
         </section>
 
         <section class="tab-pane" id="tab-history">
