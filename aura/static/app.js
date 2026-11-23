@@ -814,7 +814,7 @@ async function playTrack(t, list, back = false) {
     }
   } catch (_) {}
 
-  // 2. If not in browser cache, check server cache or stream
+  // 2. If not in browser cache, check server cache or prepare/download first!
   if (!playedFromCache) {
     try {
       const check = await api(`/api/audio/status/${t.videoId}`);
@@ -830,33 +830,53 @@ async function playTrack(t, list, back = false) {
         nativeAudio.src = API + check.url;
         nativeAudio.volume = state.muted ? 0 : state.volume;
         nativeAudio.play().catch(e => console.warn("Native audio play failed:", e));
-        toast(`Playing cached audio: ${t.title}`, "zap");
-        // Store in browser cache for next time
+        toast(`Playing background-ready audio: ${t.title}`, "zap");
         BrowserCache.putAudio(t.videoId, t);
       } else {
-        currentSource = "yt";
-        if (!nativeAudio.paused) nativeAudio.pause();
-        // Trigger background download quietly so next time it plays from direct MP3 and local thumbnail
-        setTimeout(() => {
-          if (playerIsPlaying && state.current?.videoId === t.videoId) {
-            api(`/api/cache/trigger/${t.videoId}`).then(res => {
-              if (res?.thumbnailUrl) {
-                t.thumbnailUrl = res.thumbnailUrl;
-                t.cover = res.thumbnailUrl.startsWith("http") ? res.thumbnailUrl : (API + res.thumbnailUrl);
-              }
-              setTimeout(() => {
-                if (playerIsPlaying) BrowserCache.putAudio(t.videoId, t);
-              }, 6000);
-            }).catch(() => {});
-          }
-        }, 12000);
+        // Trigger server download and wait for it!
+        toast(`Preparing audio: “${t.title}”…`, "loader");
+        api(`/api/cache/trigger/${t.videoId}`).catch(() => {});
 
-        if (ytPlayer && ytReady) {
-          try { playInPlayer(t); } catch (e) { console.warn("YouTube play error:", e); }
-        } else {
-          pendingTrack = t;
-          toast(`Playing “${t.title}”…`, "play");
-          if (!ytPlayer) createYTPlayer();
+        let attempts = 0;
+        let ready = false;
+
+        // Poll every 500ms for up to 6.5 seconds while server downloads the lightweight audio
+        while (attempts < 13 && !ready) {
+          await new Promise(r => setTimeout(r, 500));
+          attempts++;
+          try {
+            const st = await api(`/api/audio/status/${t.videoId}`);
+            if (st.cached && st.url) {
+              ready = true;
+              currentSource = "cached";
+              if (st.thumbnailUrl) {
+                t.thumbnailUrl = st.thumbnailUrl;
+                t.cover = st.thumbnailUrl.startsWith("http") ? st.thumbnailUrl : (API + st.thumbnailUrl);
+              }
+              if (ytPlayer && ytReady) {
+                try { ytPlayer.pauseVideo(); } catch (_) {}
+              }
+              nativeAudio.src = API + st.url;
+              nativeAudio.volume = state.muted ? 0 : state.volume;
+              nativeAudio.play().catch(e => console.warn("Native audio play failed:", e));
+              toast(`Playing direct audio: ${t.title}`, "disc");
+              BrowserCache.putAudio(t.videoId, t);
+              break;
+            }
+          } catch (_) {}
+        }
+
+        // If server download took longer than ~6.5s, seamlessly fallback to YouTube stream
+        if (!ready) {
+          currentSource = "yt";
+          if (!nativeAudio.paused) nativeAudio.pause();
+          if (ytPlayer && ytReady) {
+            try { playInPlayer(t); } catch (e) { console.warn("YouTube play error:", e); }
+          } else {
+            pendingTrack = t;
+            toast(`Streaming “${t.title}”…`, "play");
+            if (!ytPlayer) createYTPlayer();
+          }
         }
       }
     } catch (err) {
@@ -996,21 +1016,23 @@ function mediaSession(t) {
 function initMediaKeys() {
   if (!("mediaSession" in navigator)) return;
   const set = (a, f) => { try { navigator.mediaSession.setActionHandler(a, f); } catch { /* unsupported */ } };
-  set("play", togglePlay); set("pause", togglePlay); set("previoustrack", () => step(-1)); set("nexttrack", () => step(1));
+  set("play", togglePlay);
+  set("pause", togglePlay);
+  set("previoustrack", () => step(-1));
+  set("nexttrack", () => step(1));
   set("seekbackward", () => {
-    if (ytReady && ytPlayer && typeof ytPlayer.getCurrentTime === "function") {
-      ytPlayer.seekTo(Math.max(0, ytPlayer.getCurrentTime() - 10), true);
-    }
+    const c = currentTime();
+    const d = currentDuration();
+    if (d > 0) seekTo(Math.max(0, c - 10) / d);
   });
   set("seekforward", () => {
-    if (ytReady && ytPlayer && typeof ytPlayer.getCurrentTime === "function") {
-      ytPlayer.seekTo(ytPlayer.getCurrentTime() + 10, true);
-    }
+    const c = currentTime();
+    const d = currentDuration();
+    if (d > 0) seekTo(Math.min(d, c + 10) / d);
   });
   set("seekto", d => {
-    if (ytReady && ytPlayer && typeof ytPlayer.seekTo === "function") {
-      ytPlayer.seekTo(d.seekTime, true);
-    }
+    const dur = currentDuration();
+    if (dur > 0 && d.seekTime !== undefined) seekTo(d.seekTime / dur);
   });
 }
 

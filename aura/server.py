@@ -80,14 +80,14 @@ def download_audio_job(vid):
     try:
         import yt_dlp
         ydl_opts = {
-            "format": "18/best",
+            "format": "bestaudio/best",
             "outtmpl": str(CACHE_DIR / f"{vid}.%(ext)s"),
             "quiet": True,
             "no_warnings": True,
             "postprocessors": [{
                 "key": "FFmpegExtractAudio",
                 "preferredcodec": "mp3",
-                "preferredquality": "192",
+                "preferredquality": "128",
             }],
             "extractor_args": {"youtube": {"player_client": ["android", "ios"]}},
         }
@@ -189,6 +189,12 @@ def search_songs(query, limit):
         return hit
     tracks = format_tracks(ytmusic.search(query, filter="songs", limit=limit))
     searches.set(key, tracks)
+    # Automatically pre-cache thumbnail and audio of the top search result for instant 0ms playback
+    if tracks:
+        top_vid = tracks[0].get("videoId")
+        if top_vid:
+            download_pool.submit(download_thumbnail_job, top_vid)
+            download_pool.submit(download_audio_job, top_vid)
     return tracks
 
 
