@@ -1,4 +1,4 @@
-/* AURA // glass audio client v2 */
+/* AURA // glass audio client v3 (YouTube IFrame engine) */
 "use strict";
 
 // ───────── Config & data ─────────
@@ -36,6 +36,7 @@ const STATIONS = [
 
 // ───────── Helpers ─────────
 const el = new Proxy({}, { get: (c, k) => (c[k] ??= document.getElementById(k)) });
+const $ = s => document.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -272,73 +273,92 @@ function syncLikes() {
   el.heroSaveBtn?.classList.toggle("active", !!heroLiked);
 }
 
-// ───────── Hybrid YouTube & HTML5 Audio Engine ─────────
+// ───────── YouTube IFrame Audio Engine ─────────
 let ytPlayer = null;
 let ytReady = false;
 let ytTicker = null;
 let pendingTrack = null;
+let loadedId = null; // videoId currently loaded in the iframe
+
+function playInPlayer(t) {
+  if (!t?.videoId) return;
+  loadedId = t.videoId;
+  if (ytPlayer && ytReady && typeof ytPlayer.loadVideoById === "function") {
+    try {
+      ytPlayer.loadVideoById(t.videoId);
+      ytPlayer.setVolume(state.muted ? 0 : Math.round(state.volume * 100));
+      ytPlayer.playVideo();
+      startYtTicker();
+    } catch (e) {
+      console.warn("loadVideoById error:", e);
+    }
+  } else {
+    pendingTrack = t;
+    if (!ytPlayer) createYTPlayer();
+  }
+}
 
 function createYTPlayer() {
   if (ytPlayer || !window.YT || !window.YT.Player) return;
+  const target = document.getElementById("ytAudioPlayer");
+  if (!target) return;
   try {
     ytPlayer = new YT.Player("ytAudioPlayer", {
-      height: "100%",
       width: "100%",
+      height: "100%",
       playerVars: {
         autoplay: 1,
-        controls: 1,
-        disablekb: 0,
+        controls: 0,
+        disablekb: 1,
         enablejsapi: 1,
         fs: 0,
         playsinline: 1,
-        rel: 0,
-        origin: window.location.origin
+        rel: 0
       },
       events: {
         onReady: () => {
+          console.log("YouTube Player is ready");
           ytReady = true;
-          try { ytPlayer.setVolume(Math.round(state.volume * 100)); } catch (_) {}
+          try { ytPlayer.setVolume(state.muted ? 0 : Math.round(state.volume * 100)); } catch (_) {}
           if (pendingTrack) {
             const pt = pendingTrack;
             pendingTrack = null;
-            ytPlayer.loadVideoById(pt.videoId);
-            ytPlayer.playVideo();
-            startYtTicker();
+            playInPlayer(pt);
           }
         },
-        onStateChange: (e) => {
-          if (e.data === 1) { // PLAYING
+        onStateChange: e => {
+          console.log("YouTube State:", e.data);
+          if (e.data === 1) {            // PLAYING
             state.errors = 0;
             updatePlayIcons(true);
             startYtTicker();
-          } else if (e.data === 2) { // PAUSED
+          } else if (e.data === 2) {     // PAUSED
             updatePlayIcons(false);
-          } else if (e.data === 0) { // ENDED
+          } else if (e.data === 0) {     // ENDED
             updatePlayIcons(false);
             step(1, true);
           }
         },
-        onError: async (err) => {
-          console.warn("YouTube player code:", err.data);
+        onError: async err => {
+          console.warn("YouTube player error:", err.data);
           const cur = state.current;
           updatePlayIcons(false);
-          // If video owner disabled embedding (150/101), attempt to find official audio version once
+          // Embedding disabled (101/150): try audio version once
           if ((err.data === 150 || err.data === 101) && cur && !cur._retried) {
             cur._retried = true;
-            toast(`Finding audio version for “${cur.title}”…`, "disc");
+            toast(`Finding alternative audio for “${cur.title}”…`, "disc");
             try {
               const res = await api(`/api/search?q=${encodeURIComponent(cur.title + " audio")}&limit=5`);
               const alt = (res.tracks || []).find(x => x.videoId !== cur.videoId);
               if (alt) {
                 state.current = { ...alt, _retried: true };
                 updatePlayerUI();
-                ytPlayer.loadVideoById(alt.videoId);
-                ytPlayer.playVideo();
+                playInPlayer(state.current);
                 return;
               }
             } catch (_) {}
           }
-          toast(`Cannot play “${cur?.title || "track"}” (YouTube restricted). Please pick another song.`, "alert-circle");
+          toast(`Could not stream “${cur?.title || "track"}”. Please pick another song.`, "alert-circle");
         }
       }
     });
@@ -347,10 +367,21 @@ function createYTPlayer() {
   }
 }
 
+// Auto-load YouTube IFrame API if not already present
+if (!document.querySelector('script[src*="youtube.com/iframe_api"]')) {
+  const ytScript = document.createElement("script");
+  ytScript.src = "https://www.youtube.com/iframe_api";
+  document.head.appendChild(ytScript);
+}
+
 if (window.YT && window.YT.Player) {
   createYTPlayer();
 } else {
-  window.onYouTubeIframeAPIReady = createYTPlayer;
+  const prevReady = window.onYouTubeIframeAPIReady;
+  window.onYouTubeIframeAPIReady = () => {
+    prevReady?.();
+    createYTPlayer();
+  };
 }
 
 function startYtTicker() {
@@ -358,8 +389,7 @@ function startYtTicker() {
   ytTicker = setInterval(() => {
     if (!ytReady || !ytPlayer || typeof ytPlayer.getCurrentTime !== "function") return;
     try {
-      const pState = ytPlayer.getPlayerState?.();
-      if (pState !== 1) return;
+      if (ytPlayer.getPlayerState?.() !== 1) return;
       const c = ytPlayer.getCurrentTime() || 0;
       const d = ytPlayer.getDuration() || state.current?.duration || 0;
       if (!state.dragging) {
@@ -373,13 +403,7 @@ function startYtTicker() {
 }
 
 function isAudioPlaying() {
-  if (audio.src && audio.src !== location.href && !audio.paused && !audio.ended) {
-    return true;
-  }
-  if (ytReady && ytPlayer && typeof ytPlayer.getPlayerState === "function") {
-    return ytPlayer.getPlayerState() === 1;
-  }
-  return false;
+  return !!(ytReady && ytPlayer && typeof ytPlayer.getPlayerState === "function" && ytPlayer.getPlayerState() === 1);
 }
 
 // ───────── Hero UI ─────────
@@ -404,7 +428,7 @@ function updateHero(t, isNowPlaying = false) {
     el.heroTitle.textContent = t.title;
     el.heroSubtitle.innerHTML = `By <strong>${esc(t.artist)}</strong> · ${t.durationText || fmt(t.duration) || ""}`;
     el.heroBgArt.style.backgroundImage = `url("${cover(t)}")`;
-    el.heroDescription.textContent = `Streaming now in high fidelity with realtime spectrum and synced lyrics.`;
+    el.heroDescription.textContent = `Streaming now with realtime spectrum and synced lyrics.`;
   } else {
     if (el.heroTag) el.heroTag.innerHTML = `<i data-lucide="flame"></i> Featured spotlight`;
     el.heroTitle.textContent = t.title;
@@ -438,7 +462,6 @@ function updatePlayIcons(forceState) {
   if ("mediaSession" in navigator) navigator.mediaSession.playbackState = on ? "playing" : "paused";
   updateHeroPlayBtn();
 }
-const $ = s => document.querySelector(s);
 function setFill(p) {
   el.progressBarFill.style.width = p + "%"; el.playerDock.style.setProperty("--seek", p + "%");
   el.progressBarContainer.setAttribute("aria-valuenow", Math.round(p));
@@ -469,18 +492,11 @@ function playTrack(t, list, back = false) {
   if (!t?.videoId) return;
   if (list) state.queue = [...list]; else if (!state.queue.some(x => x.videoId === t.videoId)) state.queue.push(t);
   if (!back && state.current && state.current.videoId !== t.videoId) state.past = [...state.past.slice(-49), state.current];
-  state.current = t; state.errors = 0;
+  state.current = t;
 
-  // Primary & Only audio playback engine: Official browser YouTube IFrame Player API
-  if (ytPlayer && ytReady && typeof ytPlayer.loadVideoById === "function") {
-    try {
-      ytPlayer.loadVideoById(t.videoId);
-      ytPlayer.setVolume(state.muted ? 0 : Math.round(state.volume * 100));
-      ytPlayer.playVideo();
-      startYtTicker();
-    } catch (e) {
-      console.warn("YouTube play error:", e);
-    }
+  // Audio plays only through the YouTube IFrame Player
+  if (ytPlayer && ytReady) {
+    try { playInPlayer(t); } catch (e) { console.warn("YouTube play error:", e); }
   } else {
     pendingTrack = t;
     toast(`Playing “${t.title}”…`, "play");
@@ -498,10 +514,10 @@ function playTrack(t, list, back = false) {
 }
 function togglePlay() {
   if (!state.current) return state.tracks[0] && playTrack(state.tracks[0], state.tracks);
-  if (ytReady && ytPlayer && typeof ytPlayer.getPlayerState === "function") {
+  // If the iframe has this track loaded, just pause/resume. Otherwise (e.g. after reload) load it.
+  if (ytReady && ytPlayer && loadedId === state.current.videoId) {
     try {
-      const s = ytPlayer.getPlayerState();
-      if (s === 1) ytPlayer.pauseVideo();
+      if (ytPlayer.getPlayerState() === 1) ytPlayer.pauseVideo();
       else ytPlayer.playVideo();
       return;
     } catch (_) {}
@@ -519,10 +535,7 @@ function step(dir, auto = false) {
   }
   let i = q.findIndex(t => t.videoId === state.current?.videoId);
   if (dir < 0) {
-    const curTime = currentTime();
-    if (curTime > 3) {
-      if (ytReady && ytPlayer && typeof ytPlayer.seekTo === "function") { ytPlayer.seekTo(0, true); return; }
-    }
+    if (currentTime() > 3 && ytReady && ytPlayer && typeof ytPlayer.seekTo === "function") { ytPlayer.seekTo(0, true); return; }
     const p = state.past.pop(); if (p) return playTrack(p, null, true);
     i = (i - 1 + q.length) % q.length;
   } else if (state.shuffle && q.length > 1) {
@@ -589,7 +602,6 @@ function initMediaKeys() {
     }
   });
 }
-function initAudio() {}
 
 // ───────── Dynamic colour from artwork ─────────
 const sampler = document.createElement("canvas").getContext("2d", { willReadFrequently: true }); sampler.canvas.width = sampler.canvas.height = 8;
@@ -692,7 +704,7 @@ function drag(node, onMove) {
   });
 }
 
-// ───────── Visualizers ─────────
+// ───────── Visualizers (state-based: the iframe audio cannot be analysed) ─────────
 function startVisualizers() {
   const hero = el.heroVisualizerCanvas, hc = hero.getContext("2d"), big = el.largeVisualizerCanvas, bc = big.getContext("2d");
   const data = new Uint8Array(64); let frames = 0, t0 = performance.now();
@@ -700,9 +712,7 @@ function startVisualizers() {
   (function loop(now) {
     requestAnimationFrame(loop); if (document.hidden) return;
     frames++; if (now - t0 > 1000) { el.fpsDisplay.textContent = frames + " FPS"; frames = 0; t0 = now; }
-    if (analyser && !audio.paused) {
-      analyser.getByteFrequencyData(data);
-    } else if (isAudioPlaying()) {
+    if (isAudioPlaying()) {
       const t = now * 0.005;
       for (let i = 0; i < 64; i++) {
         const bass = i < 16 ? Math.sin(t * 3.2 + i * 0.3) * 70 + 95 : 0;
@@ -797,8 +807,10 @@ function bind() {
   drag(el.progressBarContainer, (f, done) => { setFill(f * 100); el.playerCurrentTime.textContent = fmt(f * currentDuration()); if (done) seekTo(f); });
   el.progressBarContainer.addEventListener("pointermove", e => { const r = el.progressBarContainer.getBoundingClientRect(), f = clamp((e.clientX - r.left) / r.width, 0, 1); el.seekPreview.style.left = f * 100 + "%"; el.seekPreview.textContent = fmt(f * currentDuration()); });
   drag(el.volumeSliderBar, f => setVolume(f)); el.playerVolumeBtn.onclick = toggleMute;
+
+  // mini dock: minimize button only. The overlay swallows taps so nothing reaches the iframe.
   if (el.toggleMiniPlayer && el.miniVideoDock) {
-    el.toggleMiniPlayer.onclick = (e) => {
+    el.toggleMiniPlayer.onclick = e => {
       e.stopPropagation();
       const isMin = el.miniVideoDock.classList.toggle("minimized");
       el.toggleMiniPlayer.innerHTML = `<i data-lucide="${isMin ? "maximize-2" : "minus"}"></i>`;
@@ -806,11 +818,8 @@ function bind() {
     };
   }
   if (el.miniVideoOverlay) {
-    el.miniVideoOverlay.onclick = (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      togglePlay();
-    };
+    ["click", "dblclick", "contextmenu", "touchstart"].forEach(ev =>
+      el.miniVideoOverlay.addEventListener(ev, e => { e.preventDefault(); e.stopPropagation(); }, { passive: false }));
   }
 
   // hero
