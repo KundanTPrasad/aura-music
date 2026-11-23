@@ -361,7 +361,10 @@ const BrowserCache = {
 
   prefetch(track) {
     if (!track?.videoId) return;
-    setTimeout(async () => {
+    clearTimeout(this._prefetchTimer);
+    // Delay prefetch until current track has been playing stably for 25 seconds
+    this._prefetchTimer = setTimeout(async () => {
+      if (!playerIsPlaying) return;
       try {
         const cache = await this.getCache();
         if (!cache) return;
@@ -372,10 +375,10 @@ const BrowserCache = {
           await api(`/api/cache/trigger/${track.videoId}`).catch(() => {});
           setTimeout(() => {
             this.putAudio(track.videoId, track);
-          }, 3500);
+          }, 8000);
         }
       } catch (_) {}
-    }, 2000);
+    }, 25000);
   }
 };
 
@@ -530,9 +533,7 @@ function createYTPlayer() {
         playsinline: 1,
         rel: 0,
         iv_load_policy: 3,
-        modestbranding: 1,
-        origin: window.location.origin,
-        widget_referrer: window.location.href
+        modestbranding: 1
       },
       events: {
         onReady: () => {
@@ -559,8 +560,17 @@ function createYTPlayer() {
             state.errors = 0;
             updatePlayIcons(true);
             startYtTicker();
-            try { ytPlayer.setPlaybackQuality?.('small'); } catch (_) {}
           } else if (e.data === 2) {     // PAUSED
+            // Involuntary mobile auto-pause recovery:
+            // If user did not press Pause, mobile browser background/visibility engine auto-paused it.
+            if (playerIsPlaying) {
+              setTimeout(() => {
+                if (playerIsPlaying && ytPlayer && typeof ytPlayer.playVideo === "function") {
+                  try { ytPlayer.playVideo(); } catch (_) {}
+                }
+              }, 180);
+              return;
+            }
             playerIsPlaying = false;
             updatePlayIcons(false);
           } else if (e.data === 0) {     // ENDED
@@ -826,14 +836,20 @@ async function playTrack(t, list, back = false) {
       } else {
         currentSource = "yt";
         if (!nativeAudio.paused) nativeAudio.pause();
-        // Trigger background download so next time it plays from direct MP3 and local thumbnail
-        api(`/api/cache/trigger/${t.videoId}`).then(res => {
-          if (res?.thumbnailUrl) {
-            t.thumbnailUrl = res.thumbnailUrl;
-            t.cover = res.thumbnailUrl.startsWith("http") ? res.thumbnailUrl : (API + res.thumbnailUrl);
+        // Trigger background download quietly so next time it plays from direct MP3 and local thumbnail
+        setTimeout(() => {
+          if (playerIsPlaying && state.current?.videoId === t.videoId) {
+            api(`/api/cache/trigger/${t.videoId}`).then(res => {
+              if (res?.thumbnailUrl) {
+                t.thumbnailUrl = res.thumbnailUrl;
+                t.cover = res.thumbnailUrl.startsWith("http") ? res.thumbnailUrl : (API + res.thumbnailUrl);
+              }
+              setTimeout(() => {
+                if (playerIsPlaying) BrowserCache.putAudio(t.videoId, t);
+              }, 6000);
+            }).catch(() => {});
           }
-          setTimeout(() => BrowserCache.putAudio(t.videoId, t), 3500);
-        }).catch(() => {});
+        }, 12000);
 
         if (ytPlayer && ytReady) {
           try { playInPlayer(t); } catch (e) { console.warn("YouTube play error:", e); }
@@ -1239,13 +1255,13 @@ function bind() {
   });
   drag(el.volumeSliderBar, f => setVolume(f)); el.playerVolumeBtn.onclick = toggleMute;
 
-  // hero player: shield and spectrum - clicking does NOT pause or play the song. Swallows all clicks/touches so YouTube iframe cannot be clicked and spectrum does not trigger playback.
+  // hero player overlay: prevents accidental video pauses on clicks without breaking mobile touch scrolling
   if (el.heroPlayerOverlay) {
-    ["click", "dblclick", "contextmenu", "touchstart", "pointerdown", "mousedown"].forEach(ev =>
+    ["click", "dblclick"].forEach(ev =>
       el.heroPlayerOverlay.addEventListener(ev, e => {
         e.preventDefault();
         e.stopPropagation();
-      }, { passive: false }));
+      }));
   }
 
   // hero

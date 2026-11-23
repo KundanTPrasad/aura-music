@@ -761,7 +761,7 @@
     overflow: hidden;
     background: #080a14;
   }
-  /* LAYER 0: YouTube iframe (runs audio engine in background without visual misalignment) */
+  /* LAYER 0: YouTube iframe (kept visible with ambient blur so mobile browsers DO NOT auto-pause) */
   .hero-player-box iframe,
   #ytAudioPlayer,
   #ytAudioPlayer iframe {
@@ -772,8 +772,9 @@
     height: 100% !important;
     border: 0 !important;
     z-index: 0 !important;
-    opacity: 0.001 !important; /* Audio stays active, eliminates uncentered video misalignment */
-    pointer-events: none !important; /* Critical: touching iframe does nothing */
+    opacity: 0.35 !important;
+    filter: brightness(0.6) blur(2px) !important;
+    pointer-events: none !important;
     user-select: none !important;
     -webkit-user-select: none !important;
   }
@@ -808,7 +809,7 @@
     flex-direction: column;
     justify-content: flex-end;
     background: linear-gradient(180deg, rgba(8, 10, 20, 0.2) 0%, rgba(8, 10, 20, 0.75) 100%);
-    pointer-events: auto; /* All clicks land on overlay, never on iframe */
+    pointer-events: none; /* Let touch scrolling pass naturally on mobile */
     cursor: default;
   }
   #heroVisualizerCanvas {
