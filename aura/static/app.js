@@ -723,11 +723,13 @@ function startVisualizers() {
     } else {
       for (let i = 0; i < 64; i++) data[i] = reduceMotion ? 20 : Math.sin(now * .003 + i * .2) * 15 + 20;
     }
-    hc.clearRect(0, 0, hero.width, hero.height); const bw = hero.width / 64;
-    for (let i = 0; i < 64; i++) {
-      const h = data[i] / 255 * (hero.height - 20) + 4;
-      if (state.vis === "waves") { hc.fillStyle = lg; hc.fillRect(i * bw, hero.height - h, bw - 2, h); }
-      else { hc.fillStyle = "#00f0ff"; hc.fillRect(i * bw, (hero.height - h) / 2, bw - 1, h); }
+    hc.clearRect(0, 0, hero.width, hero.height);
+    const bw = hero.width / 48;
+    for (let i = 0; i < 48; i++) {
+      const v = data[Math.floor(i * 1.3)] / 255;
+      const h = v * (hero.height - 40) + 4;
+      hc.fillStyle = lg;
+      hc.fillRect(i * bw + 1, hero.height - h - 28, bw - 2, h);
     }
     if (el.lyricsModal.classList.contains("active") && !el.visualizerFullBody.classList.contains("hide")) {
       const dpr = devicePixelRatio || 1, w = big.clientWidth * dpr, h = big.clientHeight * dpr;
@@ -738,24 +740,6 @@ function startVisualizers() {
         if (state.fx === "spectrum") { bc.fillStyle = col; const bh = v * h * .8 + 4, bw2 = w / 64; bc.fillRect(i * bw2 + 1, h - bh, bw2 - 2, bh); }
         else if (state.fx === "particles") { const r = R + v * R * 1.6; bc.fillStyle = col; bc.beginPath(); bc.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 2 * dpr + v * 4 * dpr, 0, 7); bc.fill(); }
         else { bc.strokeStyle = col; bc.lineWidth = 3 * dpr; bc.lineCap = "round"; bc.beginPath(); bc.moveTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); bc.lineTo(cx + Math.cos(a) * (R + v * R * 1.4 + 6), cy + Math.sin(a) * (R + v * R * 1.4 + 6)); bc.stroke(); }
-      }
-    }
-    const mini = el.miniVisualizerCanvas;
-    if (mini) {
-      const mw = mini.clientWidth || 250, mh = mini.clientHeight || 134;
-      if (mini.width !== mw || mini.height !== mh) { mini.width = mw; mini.height = mh; }
-      const mc = mini.getContext("2d");
-      mc.clearRect(0, 0, mw, mh);
-      const mBw = mw / 32;
-      const mGrad = mc.createLinearGradient(0, mh, 0, 0);
-      mGrad.addColorStop(0, "rgba(0, 240, 255, 0.2)");
-      mGrad.addColorStop(0.5, "rgba(139, 92, 246, 0.7)");
-      mGrad.addColorStop(1, "rgba(236, 72, 153, 0.95)");
-      for (let i = 0; i < 32; i++) {
-        const v = data[i * 2] / 255;
-        const bh = v * (mh - 26) + 4;
-        mc.fillStyle = mGrad;
-        mc.fillRect(i * mBw + 1, mh - bh, mBw - 2, bh);
       }
     }
   })(performance.now());
@@ -808,18 +792,16 @@ function bind() {
   el.progressBarContainer.addEventListener("pointermove", e => { const r = el.progressBarContainer.getBoundingClientRect(), f = clamp((e.clientX - r.left) / r.width, 0, 1); el.seekPreview.style.left = f * 100 + "%"; el.seekPreview.textContent = fmt(f * currentDuration()); });
   drag(el.volumeSliderBar, f => setVolume(f)); el.playerVolumeBtn.onclick = toggleMute;
 
-  // mini dock: minimize button only. The overlay swallows taps so nothing reaches the iframe.
-  if (el.toggleMiniPlayer && el.miniVideoDock) {
-    el.toggleMiniPlayer.onclick = e => {
+  // hero player: tap to toggle play/pause while swallowing clicks so iframe cannot be touched
+  if (el.heroPlayerOverlay) {
+    el.heroPlayerOverlay.addEventListener("click", e => {
+      e.preventDefault();
       e.stopPropagation();
-      const isMin = el.miniVideoDock.classList.toggle("minimized");
-      el.toggleMiniPlayer.innerHTML = `<i data-lucide="${isMin ? "maximize-2" : "minus"}"></i>`;
-      icons();
-    };
-  }
-  if (el.miniVideoOverlay) {
-    ["click", "dblclick", "contextmenu", "touchstart"].forEach(ev =>
-      el.miniVideoOverlay.addEventListener(ev, e => { e.preventDefault(); e.stopPropagation(); }, { passive: false }));
+      if (state.current) togglePlay();
+      else if (state.tracks[0]) playTrack(state.tracks[0], state.tracks);
+    });
+    ["dblclick", "contextmenu", "touchstart"].forEach(ev =>
+      el.heroPlayerOverlay.addEventListener(ev, e => { e.preventDefault(); e.stopPropagation(); }, { passive: false }));
   }
 
   // hero
@@ -835,7 +817,9 @@ function bind() {
     const t = state.current || state.tracks[0];
     if (t) navigator.clipboard?.writeText(`https://music.youtube.com/watch?v=${t.videoId}`).then(() => toast("Link copied", "share-2"), () => toast("Couldn't copy the link", "alert-circle"));
   };
-  el.toggleVisualizerMode.onclick = () => { state.vis = state.vis === "waves" ? "bars" : "waves"; el.visModeLabel.textContent = state.vis === "waves" ? "Waves" : "Bars"; };
+  if (el.toggleVisualizerMode) {
+    el.toggleVisualizerMode.onclick = () => { state.vis = state.vis === "waves" ? "bars" : "waves"; if (el.visModeLabel) el.visModeLabel.textContent = state.vis === "waves" ? "Waves" : "Bars"; };
+  }
   el.playLikedSongsBtn.onclick = () => state.liked[0] ? playTrack(state.liked[0], state.liked) : toast("Like a song first", "heart");
   el.shuffleLikedBtn.onclick = () => { if (!state.liked.length) return toast("Like a song first", "heart"); const l = [...state.liked].sort(() => Math.random() - .5); playTrack(l[0], l); };
   el.clearHistoryBtn.onclick = () => { state.history = []; store.set("history", []); renderHistory(); };
