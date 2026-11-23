@@ -8,4 +8,8 @@ venv/
 .env
 .venv
 *.log
+aura/audio_cache/
+aura/data/
+*.mp3
+
 

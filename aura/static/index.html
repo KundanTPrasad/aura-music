@@ -50,6 +50,7 @@
         </ul>
       </nav>
     </aside>
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 
     <div class="main-container">
       <header class="glass-topbar" id="topbar">
@@ -102,19 +103,22 @@
             <div class="hero-bg-art" id="heroBgArt"></div>
             <div class="hero-glass-overlay"></div>
             <div class="hero-content">
-              <div class="hero-tags"><span class="glass-tag gold" id="heroTag"><i data-lucide="flame"></i> Featured spotlight</span><span class="glass-tag">YouTube Music</span></div>
+              <div class="hero-tags"><span class="glass-tag gold" id="heroTag"><i data-lucide="flame"></i> Featured spotlight</span></div>
               <h1 class="hero-title" id="heroTitle">Tuning in…</h1>
               <p class="hero-subtitle" id="heroSubtitle">Loading today’s top track</p>
-              <p class="hero-description" id="heroDescription">Stream any song with realtime spectrum, synced lyrics and a queue you control.</p>
               <div class="hero-actions">
                 <button class="glass-btn btn-primary-gradient" id="heroPlayBtn"><i data-lucide="play" class="fill-current"></i><span>Play spotlight</span></button>
                 <button class="glass-btn btn-secondary-glass" id="heroSaveBtn"><i data-lucide="heart"></i><span>Like song</span></button>
+                <button class="glass-btn btn-icon-glass" id="heroDownloadBtn" aria-label="Download MP3" title="Download MP3"><i data-lucide="download"></i></button>
                 <button class="glass-btn btn-icon-glass" id="heroShareBtn" aria-label="Copy link"><i data-lucide="share-2"></i></button>
               </div>
             </div>
             <div class="hero-player-container" id="heroPlayerContainer">
               <div class="hero-player-box">
                 <div id="ytAudioPlayer"></div>
+                <div class="hero-track-art-wrap" id="heroTrackArtWrap">
+                  <img id="heroTrackArt" class="hero-track-art" src="" alt="Album Art">
+                </div>
                 <div class="hero-player-overlay" id="heroPlayerOverlay">
                   <canvas id="heroVisualizerCanvas" width="380" height="190" aria-hidden="true"></canvas>
                   <div class="hero-player-shield"></div>
@@ -142,14 +146,6 @@
                 <tbody id="trendingTracklist"></tbody>
               </table>
             </div>
-          </div>
-
-          <div class="section-block">
-            <div class="section-header flex-between">
-              <div><h2 class="section-title"><i data-lucide="disc"></i> Curated soundscapes</h2><p class="section-sub">Sound design for deep flow</p></div>
-              <div class="carousel-arrows"><button class="arrow-btn" id="playlistScrollLeft" aria-label="Scroll left"><i data-lucide="chevron-left"></i></button><button class="arrow-btn" id="playlistScrollRight" aria-label="Scroll right"><i data-lucide="chevron-right"></i></button></div>
-            </div>
-            <div class="glass-card-slider" id="playlistsSlider"></div>
           </div>
         </section>
 
@@ -261,6 +257,7 @@
     </div>
 
     <div class="player-extras">
+      <button class="icon-btn-extra" id="playerDownloadBtn" aria-label="Download MP3" title="Download MP3"><i data-lucide="download"></i></button>
       <button class="icon-btn-extra" id="toggleLyricsBtn" aria-label="Lyrics and visualizer" title="Lyrics (L)"><i data-lucide="mic"></i></button>
       <button class="icon-btn-extra relative-btn" id="toggleQueueBtn" aria-label="Queue" title="Queue (Q)"><i data-lucide="list-music"></i><span class="dock-queue-badge" id="dockQueueBadge">0</span></button>
       <div class="player-volume-wrap">

@@ -726,17 +726,19 @@
   .glass-tag.gold { color: #fbbf24; background: rgb(245 158 11 / .15); border-color: rgb(245 158 11 / .35); }
   .glass-tag.gold svg { width: 13px; height: 13px; }
 
+  .hero-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+
   .hero-title {
-    margin-bottom: 10px;
+    margin-bottom: 6px;
     font-family: var(--font-display); font-size: var(--fs-hero); font-weight: 800;
     letter-spacing: -.035em; line-height: 1.05;
     background: linear-gradient(135deg, #fff 35%, rgb(255 255 255 / .55) 100%);
     -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
     filter: drop-shadow(0 4px 20px rgb(0 0 0 / .6));
   }
-  .hero-subtitle { margin-bottom: 12px; font-size: .95rem; color: var(--text-secondary); }
+  .hero-subtitle { margin-bottom: 16px; font-size: .92rem; color: var(--text-secondary); }
   .hero-subtitle strong { color: #fff; }
-  .hero-description { max-width: 62ch; margin-bottom: 24px; font-size: .88rem; line-height: 1.6; color: var(--text-tertiary); }
+  .hero-description { display: none !important; }
   .hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 
   .hero-player-container {
@@ -757,8 +759,9 @@
     width: 100%;
     height: 100%;
     overflow: hidden;
+    background: #080a14;
   }
-  /* LAYER 0: YouTube iframe (in hero card, touch does nothing) */
+  /* LAYER 0: YouTube iframe (runs audio engine in background without visual misalignment) */
   .hero-player-box iframe,
   #ytAudioPlayer,
   #ytAudioPlayer iframe {
@@ -769,11 +772,34 @@
     height: 100% !important;
     border: 0 !important;
     z-index: 0 !important;
+    opacity: 0.001 !important; /* Audio stays active, eliminates uncentered video misalignment */
     pointer-events: none !important; /* Critical: touching iframe does nothing */
     user-select: none !important;
     -webkit-user-select: none !important;
   }
-  /* LAYER 1: Touch blocker overlay & visualizer */
+  /* LAYER 1: Centered high-resolution album artwork */
+  .hero-track-art-wrap {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .hero-track-art {
+    width: 125px;
+    height: 125px;
+    max-width: 55%;
+    max-height: 75%;
+    object-fit: cover;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.75), 0 0 30px rgba(0, 240, 255, 0.2);
+    transition: transform 0.4s var(--ease-spring), opacity 0.3s ease;
+  }
+  /* LAYER 2: Touch blocker overlay & visualizer */
   .hero-player-overlay {
     position: absolute;
     inset: 0;
@@ -781,7 +807,7 @@
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
-    background: linear-gradient(180deg, rgba(8, 10, 20, 0.25) 0%, rgba(8, 10, 20, 0.8) 100%);
+    background: linear-gradient(180deg, rgba(8, 10, 20, 0.2) 0%, rgba(8, 10, 20, 0.75) 100%);
     pointer-events: auto; /* All clicks land on overlay, never on iframe */
     cursor: default;
   }
@@ -1645,39 +1671,404 @@
 }
 
 @media (max-width: 768px) {
-  :root { --player-dock-height: 76px; --dock-gap: 8px; --radius-xl: 24px; }
+  :root {
+    --player-dock-height: 66px;
+    --dock-gap: 8px;
+    --radius-xl: 18px;
+  }
 
   .hide-mobile { display: none !important; }
 
-  .glass-sidebar {
-    position: fixed; top: 0; left: 0; bottom: 0;
-    z-index: var(--z-sidebar);
-    transform: translateX(-100%);
-    padding-top: max(24px, env(safe-area-inset-top));
-    background: rgb(8 10 16 / .85);
-    box-shadow: 20px 0 60px rgb(0 0 0 / .8);
+  /* App layout & main container constraints to eliminate horizontal overflow */
+  body, html { overflow-x: hidden; width: 100%; }
+  .app-layout { overflow-x: hidden; width: 100%; }
+  .main-container { width: 100%; max-width: 100vw; min-width: 0; overflow-x: hidden; }
+  .page-content {
+    padding: 12px 12px calc(var(--player-dock-height) + 24px + env(safe-area-inset-bottom)) 12px !important;
+    width: 100%;
+    box-sizing: border-box;
+    overflow-x: hidden;
   }
-  .glass-sidebar.open { transform: none; }
+
+  /* Sidebar drawer and mobile backdrop */
+  .glass-sidebar {
+    position: fixed !important; top: 0 !important; left: 0 !important; bottom: 0 !important;
+    width: 270px !important; max-width: 82vw !important;
+    z-index: var(--z-sidebar) !important;
+    transform: translateX(-100%) !important;
+    padding-top: max(20px, env(safe-area-inset-top)) !important;
+    background: rgb(8 10 16 / .94) !important;
+    backdrop-filter: blur(28px) saturate(180%) !important;
+    -webkit-backdrop-filter: blur(28px) saturate(180%) !important;
+    box-shadow: 20px 0 60px rgb(0 0 0 / .8) !important;
+    transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  }
+  .glass-sidebar.open { transform: translateX(0) !important; }
   .mobile-menu-close, .mobile-menu-toggle { display: grid; place-items: center; }
 
-  .glass-topbar { padding-top: env(safe-area-inset-top); }
-  .hero-title { letter-spacing: -.025em; }
+  .sidebar-backdrop {
+    position: fixed; inset: 0;
+    background: rgba(0, 0, 0, 0.68);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+    z-index: calc(var(--z-sidebar) - 1);
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.3s ease;
+  }
+  .sidebar-backdrop.active { opacity: 1; pointer-events: auto; }
 
-  .player-track-meta { width: auto; flex: 1; }
-  .player-center-controls { flex: 0 0 auto; max-width: 160px; }
-  .player-scrubber-row { display: none; }
-  .player-buttons-row { gap: 10px; }
-  .player-extras { width: auto; gap: 6px; }
-  .player-volume-wrap { display: none; }
+  /* Topbar & Search */
+  .glass-topbar {
+    padding: 0 12px !important;
+    height: 56px !important;
+    gap: 8px !important;
+    padding-top: env(safe-area-inset-top) !important;
+  }
+  .topbar-left {
+    gap: 8px !important;
+    flex: 1 !important;
+    min-width: 0 !important;
+  }
+  .glass-search-wrapper {
+    padding: 6px 10px !important;
+    min-width: 0 !important;
+    flex: 1 !important;
+  }
+  .glass-search-wrapper input {
+    font-size: 0.82rem !important;
+    min-width: 0 !important;
+  }
+  .search-shortcut { display: none !important; }
+  .btn-google-login span { display: none !important; }
+  .btn-google-login {
+    padding: 0 !important;
+    width: 36px !important;
+    height: 36px !important;
+    border-radius: 50% !important;
+    justify-content: center !important;
+    min-width: 36px !important;
+  }
+  .user-meta { display: none !important; }
+  .badge-hifi { display: none !important; }
 
-  /* Mini progress line along the bottom of the floating dock (reads --seek) */
-  .glass-player-dock::before {
-    content: ''; position: absolute; left: 22px; right: 22px; bottom: 6px; height: 2px; z-index: 4;
-    border-radius: 2px;
-    background: linear-gradient(90deg, var(--accent-cyan) var(--seek), rgb(255 255 255 / .12) var(--seek));
+  /* Hero Banner */
+  .hero-glass-banner {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    padding: 16px 14px !important;
+    gap: 14px !important;
+    min-height: auto !important;
+    border-radius: 18px !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+  .hero-content {
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+  .hero-tags { margin-bottom: 6px !important; }
+  .hero-title {
+    font-size: clamp(1.25rem, 5vw, 1.65rem) !important;
+    line-height: 1.15 !important;
+    margin-bottom: 4px !important;
+    letter-spacing: -.025em;
+    word-break: break-word !important;
+  }
+  .hero-subtitle {
+    font-size: 0.8rem !important;
+    margin-bottom: 12px !important;
+  }
+  .hero-description { display: none !important; }
+  .hero-actions {
+    gap: 8px !important;
+  }
+  .hero-actions .glass-btn {
+    padding: 7px 14px !important;
+    font-size: 0.8rem !important;
+  }
+  .hero-player-container {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 185px !important;
+    margin: 8px 0 0 0 !important;
+    border-radius: 14px !important;
+    box-sizing: border-box !important;
+  }
+
+  /* Dual layout */
+  .dual-layout {
+    grid-template-columns: 1fr !important;
+    gap: 18px !important;
+    margin-bottom: 24px !important;
+  }
+
+  /* Track list & Table */
+  .glass-track-table-container {
+    border-radius: var(--radius-md) !important;
+    overflow-x: hidden !important;
+  }
+  .glass-track-table th, .glass-track-table td {
+    padding: 8px 6px !important;
+  }
+  .th-album, .td-album-text, .th-plays, .td-plays-text {
+    display: none !important;
+  }
+  .td-rank-num {
+    width: 26px !important;
+    font-size: 0.75rem !important;
+    padding-left: 6px !important;
+  }
+  .table-track-thumb {
+    width: 36px !important;
+    height: 36px !important;
+  }
+  .track-meta-wrap {
+    max-width: clamp(100px, 36vw, 190px) !important;
+    min-width: 0 !important;
+  }
+  .track-title-text {
+    max-width: 100% !important;
+    font-size: 0.82rem !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  .track-artist-text {
+    max-width: 100% !important;
+    font-size: 0.7rem !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  .td-time-text {
+    font-size: 0.72rem !important;
+    width: 40px !important;
+  }
+  .track-action-cell {
+    gap: 4px !important;
+  }
+  .track-action-btn {
+    width: 30px !important;
+    height: 30px !important;
+    min-width: 30px !important;
+    min-height: 30px !important;
+  }
+  .track-action-btn svg {
+    width: 15px !important;
+    height: 15px !important;
+  }
+
+  /* Quick Jump Cards & Carousels */
+  .quick-jump-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)) !important;
+    gap: 8px !important;
+  }
+  .quick-jump-card {
+    padding: 8px !important;
+    gap: 8px !important;
+    border-radius: 12px !important;
+  }
+  .quick-card-img {
+    width: 40px !important;
+    height: 40px !important;
+    border-radius: 8px !important;
+  }
+  .quick-card-title {
+    font-size: 0.78rem !important;
+  }
+  .playlist-glass-card {
+    width: 140px !important;
+    padding: 10px !important;
+  }
+  .card-artwork-wrap {
+    width: 100% !important;
+    aspect-ratio: 1 !important;
+    height: auto !important;
+  }
+  .card-title {
+    font-size: 0.82rem !important;
+  }
+  .card-subtitle {
+    font-size: 0.7rem !important;
+  }
+  .section-header {
+    margin-bottom: 12px !important;
+  }
+  .section-title {
+    font-size: 1.15rem !important;
+  }
+
+  /* Player Dock on Mobile */
+  .glass-player-dock {
+    position: fixed !important;
+    left: 8px !important;
+    right: 8px !important;
+    bottom: max(8px, env(safe-area-inset-bottom)) !important;
+    height: var(--player-dock-height) !important;
+    padding: 0 10px !important;
+    gap: 8px !important;
+    border-radius: 18px !important;
+  }
+  .player-track-meta {
+    width: auto !important;
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    gap: 8px !important;
+  }
+  .player-cover-wrap {
+    width: 42px !important;
+    height: 42px !important;
+    border-radius: 8px !important;
+    flex-shrink: 0 !important;
+  }
+  .player-text-details {
+    min-width: 0 !important;
+    overflow: hidden !important;
+  }
+  .player-track-name {
+    font-size: 0.8rem !important;
+    max-width: clamp(75px, 24vw, 140px) !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    display: block !important;
+  }
+  .player-track-artist {
+    font-size: 0.68rem !important;
+    max-width: clamp(75px, 24vw, 140px) !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    display: block !important;
+  }
+  .icon-btn-like { display: none !important; }
+
+  .player-center-controls {
+    flex: 0 0 auto !important;
+    max-width: none !important;
+    gap: 0 !important;
+  }
+  .player-scrubber-row {
+    position: absolute !important;
+    top: 0 !important;
+    left: 12px !important;
+    right: 12px !important;
+    height: 14px !important;
+    display: flex !important;
+    align-items: center !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    z-index: 30 !important;
+    cursor: pointer !important;
+    touch-action: none !important;
+  }
+  .player-scrubber-row .time-stamp {
+    display: none !important;
+  }
+  .player-scrubber-row .progress-bar-container {
+    height: 3px !important;
+    width: 100% !important;
+    border-radius: 3px !important;
+    touch-action: none !important;
+    background: rgb(255 255 255 / .15) !important;
+    cursor: pointer !important;
+    overflow: visible !important;
+  }
+  .player-scrubber-row .progress-bar-container::before {
+    content: '' !important;
+    position: absolute !important;
+    inset: -12px 0 !important; /* 27px comfortable finger touch hit target */
+    cursor: pointer !important;
+  }
+  .player-scrubber-row .progress-thumb {
+    width: 8px !important;
+    height: 8px !important;
+    right: -4px !important;
+    opacity: 1 !important;
+    transform: translateY(-50%) scale(1) !important;
+  }
+  .player-scrubber-row .seek-preview-tooltip {
+    display: none !important;
+  }
+  .player-buttons-row { gap: 6px !important; }
+  #playerShuffleBtn, #playerRepeatBtn { display: none !important; }
+
+  .control-btn {
+    padding: 4px !important;
+    min-width: 34px !important;
+    min-height: 34px !important;
+  }
+  .control-btn svg {
+    width: 17px !important;
+    height: 17px !important;
+  }
+  .master-play-btn {
+    width: 40px !important;
+    height: 40px !important;
+  }
+  .master-play-btn svg {
+    width: 18px !important;
+    height: 18px !important;
+  }
+
+  .player-extras {
+    width: auto !important;
+    gap: 2px !important;
+    flex: 0 0 auto !important;
+  }
+  #toggleLyricsBtn { display: none !important; }
+  #playerDownloadBtn {
+    min-width: 34px !important;
+    min-height: 34px !important;
+    padding: 4px !important;
+  }
+  #playerDownloadBtn svg {
+    width: 17px !important;
+    height: 17px !important;
+  }
+  #toggleQueueBtn {
+    min-width: 34px !important;
+    min-height: 34px !important;
+    padding: 4px !important;
+  }
+  #toggleQueueBtn svg {
+    width: 17px !important;
+    height: 17px !important;
+  }
+  .player-volume-wrap { display: none !important; }
+
+  /* Hide non-interactive pseudo element; the interactive scrubber is now active on mobile */
+  .glass-player-dock::before { display: none !important; }
+
+  /* Queue drawer full-sheet on mobile */
+  .glass-queue-drawer {
+    width: 100vw !important;
+    max-width: 100vw !important;
+    top: 0 !important;
+    right: 0 !important;
+    left: 0 !important;
+    bottom: calc(var(--player-dock-height) + 12px) !important;
+    border-radius: 0 !important;
+  }
+
+  /* Lyrics Modal on mobile */
+  .lyrics-modal-box {
+    width: 100% !important;
+    height: 90vh !important;
+    height: 90dvh !important;
+    padding: 16px !important;
+    border-radius: 18px !important;
   }
 
   .toast-container { left: 12px; right: 12px; align-items: stretch; }
+}
+
+@media (max-width: 480px) {
+  .player-track-name { max-width: 85px !important; }
+  .player-track-artist { max-width: 85px !important; }
+  .track-meta-wrap { max-width: 110px !important; }
+  .hero-player-container { height: 170px !important; }
+  .hero-track-art { width: 110px !important; height: 110px !important; }
 }
 
 /* Touch: bigger targets, no tiny hit areas */
