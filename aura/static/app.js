@@ -280,6 +280,7 @@ let ytTicker = null;
 let pendingTrack = null;
 let loadedId = null; // videoId currently loaded in the iframe
 let lastPlayTime = 0;
+let playerIsPlaying = false;
 
 function playInPlayer(t) {
   if (!t?.videoId) return;
@@ -337,12 +338,22 @@ function createYTPlayer() {
         fs: 0,
         playsinline: 1,
         rel: 0,
-        origin: window.location.origin
+        iv_load_policy: 3,
+        modestbranding: 1,
+        origin: window.location.origin,
+        widget_referrer: window.location.href
       },
       events: {
         onReady: () => {
           console.log("YouTube Player is ready");
           ytReady = true;
+          try {
+            const ifr = ytPlayer.getIframe?.();
+            if (ifr) {
+              ifr.setAttribute("allow", "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture");
+              ifr.setAttribute("loading", "eager");
+            }
+          } catch (_) {}
           try { ytPlayer.setVolume(state.muted ? 0 : Math.round(state.volume * 100)); } catch (_) {}
           if (pendingTrack) {
             const pt = pendingTrack;
@@ -353,18 +364,25 @@ function createYTPlayer() {
         onStateChange: e => {
           console.log("YouTube State:", e.data);
           if (e.data === 1) {            // PLAYING
+            playerIsPlaying = true;
             state.errors = 0;
             updatePlayIcons(true);
             startYtTicker();
+            try { ytPlayer.setPlaybackQuality?.('small'); } catch (_) {}
           } else if (e.data === 2) {     // PAUSED
+            playerIsPlaying = false;
             updatePlayIcons(false);
           } else if (e.data === 0) {     // ENDED
+            playerIsPlaying = false;
             updatePlayIcons(false);
             step(1, true);
+          } else if (e.data === 3) {     // BUFFERING
+            // maintain smooth state without flashing pause icons
           }
         },
         onError: async err => {
           console.warn("YouTube player error:", err.data);
+          playerIsPlaying = false;
           const cur = state.current;
           updatePlayIcons(false);
           // Embedding disabled (101/150): try audio version once
@@ -411,9 +429,8 @@ if (window.YT && window.YT.Player) {
 function startYtTicker() {
   clearInterval(ytTicker);
   ytTicker = setInterval(() => {
-    if (!ytReady || !ytPlayer || typeof ytPlayer.getCurrentTime !== "function") return;
+    if (!ytReady || !ytPlayer || !playerIsPlaying || typeof ytPlayer.getCurrentTime !== "function") return;
     try {
-      if (ytPlayer.getPlayerState?.() !== 1) return;
       const c = ytPlayer.getCurrentTime() || 0;
       const d = ytPlayer.getDuration() || state.current?.duration || 0;
       if (!state.dragging) {
@@ -427,7 +444,7 @@ function startYtTicker() {
 }
 
 function isAudioPlaying() {
-  return !!(ytReady && ytPlayer && typeof ytPlayer.getPlayerState === "function" && ytPlayer.getPlayerState() === 1);
+  return playerIsPlaying;
 }
 
 // ───────── Hero UI ─────────
