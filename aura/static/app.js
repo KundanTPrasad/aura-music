@@ -790,15 +790,40 @@ function seekTo(frac) {
 }
 
 // ───────── Playback ─────────
+function finishTrackSetup(t) {
+  const curIdx = state.queue.findIndex(x => x.videoId === t.videoId);
+  if (curIdx >= 0 && curIdx + 1 < state.queue.length) {
+    const nextSong = state.queue[curIdx + 1];
+    BrowserCache.prefetch(nextSong);
+  }
+
+  logTrackPlayTelemetry(t, { action: "play" });
+
+  state.history = [t, ...state.history.filter(x => x.videoId !== t.videoId)].slice(0, 50);
+  store.set("history", state.history);
+  store.set("current", t);
+  store.set("queue", state.queue.slice(0, 100));
+  if (fbDb && state.user) {
+    fbDb.collection("users").doc(state.user.uid).collection("history").doc(t.videoId).set({
+      videoId: t.videoId, title: t.title || "", artist: t.artist || "", album: t.album || "", cover: cover(t), duration: t.duration || 0, durationText: t.durationText || ""
+    }).catch(e => console.warn("Cloud history error:", e));
+  }
+  updatePlayerUI(); renderQueue(); renderHistory(); syncNowPlaying(); onTrackChange(t);
+}
+
 async function playTrack(t, list, back = false) {
   if (!t?.videoId) return;
   if (list) state.queue = [...list]; else if (!state.queue.some(x => x.videoId === t.videoId)) state.queue.push(t);
   if (!back && state.current && state.current.videoId !== t.videoId) state.past = [...state.past.slice(-49), state.current];
   state.current = t;
 
-  let playedFromCache = false;
+  // 1. Immediately unlock nativeAudio within the active user touch gesture
+  try {
+    nativeAudio.src = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+    nativeAudio.play().catch(() => {});
+  } catch (_) {}
 
-  // 1. Try Browser CacheStorage first (0ms latency, zero server bandwidth!)
+  // 2. Try Browser CacheStorage first (0ms latency, zero server bandwidth!)
   try {
     const cachedBlobUrl = await BrowserCache.getAudioBlobUrl(t.videoId);
     if (cachedBlobUrl) {
@@ -810,106 +835,38 @@ async function playTrack(t, list, back = false) {
       nativeAudio.volume = state.muted ? 0 : state.volume;
       nativeAudio.play().catch(e => console.warn("Browser cache play error:", e));
       toast(`Playing from device cache: ${t.title}`, "zap");
-      playedFromCache = true;
+      finishTrackSetup(t);
+      return;
     }
   } catch (_) {}
 
-  // 2. If not in browser cache, check server cache or prepare/download first!
-  if (!playedFromCache) {
-    try {
-      const check = await api(`/api/audio/status/${t.videoId}`);
-      if (check.cached && check.url) {
-        currentSource = "cached";
-        if (check.thumbnailUrl) {
-          t.thumbnailUrl = check.thumbnailUrl;
-          t.cover = check.thumbnailUrl.startsWith("http") ? check.thumbnailUrl : (API + check.thumbnailUrl);
-        }
-        if (ytPlayer && ytReady) {
-          try { ytPlayer.pauseVideo(); } catch (_) {}
-        }
-        nativeAudio.src = API + check.url;
-        nativeAudio.volume = state.muted ? 0 : state.volume;
-        nativeAudio.play().catch(e => console.warn("Native audio play failed:", e));
-        toast(`Playing background-ready audio: ${t.title}`, "zap");
-        BrowserCache.putAudio(t.videoId, t);
-      } else {
-        // Trigger server download and wait for it!
-        toast(`Preparing audio: “${t.title}”…`, "loader");
-        api(`/api/cache/trigger/${t.videoId}`).catch(() => {});
-
-        let attempts = 0;
-        let ready = false;
-
-        // Poll every 500ms for up to 6.5 seconds while server downloads the lightweight audio
-        while (attempts < 13 && !ready) {
-          await new Promise(r => setTimeout(r, 500));
-          attempts++;
-          try {
-            const st = await api(`/api/audio/status/${t.videoId}`);
-            if (st.cached && st.url) {
-              ready = true;
-              currentSource = "cached";
-              if (st.thumbnailUrl) {
-                t.thumbnailUrl = st.thumbnailUrl;
-                t.cover = st.thumbnailUrl.startsWith("http") ? st.thumbnailUrl : (API + st.thumbnailUrl);
-              }
-              if (ytPlayer && ytReady) {
-                try { ytPlayer.pauseVideo(); } catch (_) {}
-              }
-              nativeAudio.src = API + st.url;
-              nativeAudio.volume = state.muted ? 0 : state.volume;
-              nativeAudio.play().catch(e => console.warn("Native audio play failed:", e));
-              toast(`Playing direct audio: ${t.title}`, "disc");
-              BrowserCache.putAudio(t.videoId, t);
-              break;
-            }
-          } catch (_) {}
-        }
-
-        // If server download took longer than ~6.5s, seamlessly fallback to YouTube stream
-        if (!ready) {
-          currentSource = "yt";
-          if (!nativeAudio.paused) nativeAudio.pause();
-          if (ytPlayer && ytReady) {
-            try { playInPlayer(t); } catch (e) { console.warn("YouTube play error:", e); }
-          } else {
-            pendingTrack = t;
-            toast(`Streaming “${t.title}”…`, "play");
-            if (!ytPlayer) createYTPlayer();
-          }
-        }
-      }
-    } catch (err) {
-      currentSource = "yt";
-      if (!nativeAudio.paused) nativeAudio.pause();
-      if (ytPlayer && ytReady) {
-        try { playInPlayer(t); } catch (e) { console.warn("YouTube play error:", e); }
-      } else {
-        pendingTrack = t;
-        toast(`Playing “${t.title}”…`, "play");
-        if (!ytPlayer) createYTPlayer();
-      }
+  // 3. Play directly via server MP3 stream (native HTML5 <audio> - NO YouTube video pause!)
+  currentSource = "cached";
+  if (ytPlayer && ytReady) {
+    try { ytPlayer.pauseVideo(); } catch (_) {}
+  }
+  
+  toast(`Playing “${t.title}”…`, "disc");
+  nativeAudio.src = `${API}/api/audio/${t.videoId}.mp3`;
+  nativeAudio.volume = state.muted ? 0 : state.volume;
+  
+  nativeAudio.play().then(() => {
+    playerIsPlaying = true;
+    updatePlayIcons(true);
+    startYtTicker();
+    setTimeout(() => BrowserCache.putAudio(t.videoId, t), 4000);
+  }).catch(err => {
+    console.warn("Direct audio stream failed, falling back to YouTube:", err);
+    currentSource = "yt";
+    if (ytPlayer && ytReady) {
+      playInPlayer(t);
+    } else {
+      pendingTrack = t;
+      createYTPlayer();
     }
-  }
+  });
 
-  // 3. Prefetch the NEXT song in queue into the browser cache
-  const curIdx = state.queue.findIndex(x => x.videoId === t.videoId);
-  if (curIdx >= 0 && curIdx + 1 < state.queue.length) {
-    const nextSong = state.queue[curIdx + 1];
-    BrowserCache.prefetch(nextSong);
-  }
-
-  // 4. Log telemetry metadata for future recommendations / algorithm
-  logTrackPlayTelemetry(t, { action: "play" });
-
-  state.history = [t, ...state.history.filter(x => x.videoId !== t.videoId)].slice(0, 50);
-  store.set("history", state.history); store.set("current", t); store.set("queue", state.queue.slice(0, 100));
-  if (fbDb && state.user) {
-    fbDb.collection("users").doc(state.user.uid).collection("history").doc(t.videoId).set({
-      videoId: t.videoId, title: t.title || "", artist: t.artist || "", album: t.album || "", cover: cover(t), duration: t.duration || 0, durationText: t.durationText || ""
-    }).catch(e => console.warn("Cloud history error:", e));
-  }
-  updatePlayerUI(); renderQueue(); renderHistory(); syncNowPlaying(); onTrackChange(t);
+  finishTrackSetup(t);
 }
 function togglePlay() {
   if (!state.current) {
@@ -1161,42 +1118,58 @@ function drag(node, onMove) {
   });
 }
 
-// ───────── Visualizers (state-based: the iframe audio cannot be analysed) ─────────
+// ───────── Visualizers (state-based: lightweight and throttled for silky smooth 60fps scrolling) ─────────
 function startVisualizers() {
-  const hero = el.heroVisualizerCanvas, hc = hero.getContext("2d"), big = el.largeVisualizerCanvas, bc = big.getContext("2d");
-  const data = new Uint8Array(64); let frames = 0, t0 = performance.now();
-  const lg = hc.createLinearGradient(0, hero.height, 0, 0); lg.addColorStop(0, "rgba(0,240,255,.2)"); lg.addColorStop(.5, "rgba(139,92,246,.7)"); lg.addColorStop(1, "rgba(236,72,153,.95)");
+  const hero = el.heroVisualizerCanvas, hc = hero?.getContext("2d");
+  const big = el.largeVisualizerCanvas, bc = big?.getContext("2d");
+  if (!hc) return;
+  const data = new Uint8Array(48);
+  let lastNow = 0;
+  const isMobile = window.innerWidth < 768;
+  const frameGap = isMobile ? 32 : 16; // 30 FPS on mobile (super lightweight), 60 FPS on desktop
+
+  const lg = hc.createLinearGradient(0, hero.height, 0, 0);
+  lg.addColorStop(0, "rgba(0,240,255,.2)");
+  lg.addColorStop(.5, "rgba(139,92,246,.7)");
+  lg.addColorStop(1, "rgba(236,72,153,.95)");
+
   (function loop(now) {
-    requestAnimationFrame(loop); if (document.hidden) return;
-    frames++; if (now - t0 > 1000) { el.fpsDisplay.textContent = frames + " FPS"; frames = 0; t0 = now; }
+    requestAnimationFrame(loop);
+    if (document.hidden) return;
+    if (now - lastNow < frameGap) return;
+    lastNow = now;
+
     if (isAudioPlaying()) {
       const t = now * 0.005;
-      for (let i = 0; i < 64; i++) {
-        const bass = i < 16 ? Math.sin(t * 3.2 + i * 0.3) * 70 + 95 : 0;
-        const mid = i >= 12 && i < 40 ? Math.sin(t * 5.1 + i * 0.4) * 50 + 65 : 0;
-        const treb = i >= 35 ? Math.sin(t * 7.4 + i * 0.5) * 35 + 40 : 0;
-        data[i] = Math.max(15, Math.min(255, bass + mid + treb + Math.sin(now * 0.02 + i) * 15));
+      for (let i = 0; i < 48; i++) {
+        const bass = i < 14 ? Math.sin(t * 3.2 + i * 0.3) * 65 + 90 : 0;
+        const mid = i >= 10 && i < 32 ? Math.sin(t * 5.1 + i * 0.4) * 45 + 60 : 0;
+        const treb = i >= 28 ? Math.sin(t * 7.4 + i * 0.5) * 30 + 35 : 0;
+        data[i] = Math.max(12, Math.min(255, bass + mid + treb + Math.sin(now * 0.02 + i) * 12));
       }
     } else {
-      for (let i = 0; i < 64; i++) data[i] = reduceMotion ? 20 : Math.sin(now * .003 + i * .2) * 15 + 20;
+      // Gentle calm baseline when paused
+      for (let i = 0; i < 48; i++) data[i] = 10;
     }
+
     hc.clearRect(0, 0, hero.width, hero.height);
     const bw = hero.width / 48;
     for (let i = 0; i < 48; i++) {
-      const v = data[Math.floor(i * 1.3)] / 255;
+      const v = data[i] / 255;
       const h = v * (hero.height - 40) + 4;
       hc.fillStyle = lg;
       hc.fillRect(i * bw + 1, hero.height - h - 28, bw - 2, h);
     }
-    if (el.lyricsModal.classList.contains("active") && !el.visualizerFullBody.classList.contains("hide")) {
-      const dpr = devicePixelRatio || 1, w = big.clientWidth * dpr, h = big.clientHeight * dpr;
+
+    if (el.lyricsModal.classList.contains("active") && !el.visualizerFullBody.classList.contains("hide") && bc) {
+      const dpr = Math.min(devicePixelRatio || 1, 2), w = big.clientWidth * dpr, h = big.clientHeight * dpr;
       if (big.width !== w || big.height !== h) { big.width = w; big.height = h; }
       bc.clearRect(0, 0, w, h); const cx = w / 2, cy = h / 2, R = Math.min(w, h) * .2;
-      for (let i = 0; i < 64; i++) {
-        const a = i / 64 * Math.PI * 2 - Math.PI / 2, v = data[i] / 255, col = `hsl(${(i * 5 + now * .05) % 360} 90% 65%)`;
-        if (state.fx === "spectrum") { bc.fillStyle = col; const bh = v * h * .8 + 4, bw2 = w / 64; bc.fillRect(i * bw2 + 1, h - bh, bw2 - 2, bh); }
-        else if (state.fx === "particles") { const r = R + v * R * 1.6; bc.fillStyle = col; bc.beginPath(); bc.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 2 * dpr + v * 4 * dpr, 0, 7); bc.fill(); }
-        else { bc.strokeStyle = col; bc.lineWidth = 3 * dpr; bc.lineCap = "round"; bc.beginPath(); bc.moveTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); bc.lineTo(cx + Math.cos(a) * (R + v * R * 1.4 + 6), cy + Math.sin(a) * (R + v * R * 1.4 + 6)); bc.stroke(); }
+      for (let i = 0; i < 48; i++) {
+        const a = i / 48 * Math.PI * 2 - Math.PI / 2, v = data[i] / 255, col = `hsl(${(i * 6 + now * .05) % 360} 90% 65%)`;
+        if (state.fx === "spectrum") { bc.fillStyle = col; const bh = v * h * .8 + 4, bw2 = w / 48; bc.fillRect(i * bw2 + 1, h - bh, bw2 - 2, bh); }
+        else if (state.fx === "particles") { const r = R + v * R * 1.6; bc.fillStyle = col; bc.beginPath(); bc.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 2 * dpr + v * 3 * dpr, 0, 7); bc.fill(); }
+        else { bc.strokeStyle = col; bc.lineWidth = 2.5 * dpr; bc.lineCap = "round"; bc.beginPath(); bc.moveTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); bc.lineTo(cx + Math.cos(a) * (R + v * R * 1.4 + 6), cy + Math.sin(a) * (R + v * R * 1.4 + 6)); bc.stroke(); }
       }
     }
   })(performance.now());

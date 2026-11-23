@@ -354,6 +354,8 @@ def api_audio_stream(video_id):
         return err("Invalid video id", 400)
     mp3_path = CACHE_DIR / f"{video_id}.mp3"
     if not mp3_path.exists():
+        download_audio_job(video_id)
+    if not mp3_path.exists() or mp3_path.stat().st_size < 10000:
         return err("Audio not cached yet", 404)
     return send_from_directory(str(CACHE_DIR), f"{video_id}.mp3", mimetype="audio/mpeg", conditional=True)
 
