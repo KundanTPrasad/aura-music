@@ -285,17 +285,17 @@
 
   .tab-pane { display: none; }
   .tab-pane.active { display: block; animation: paneIn .45s var(--ease-out) both; }
-  /* Keep home tab in the DOM rendering tree when inactive so YouTube iframe audio never gets throttled at 30s */
+  /* Keep home tab in the DOM rendering tree when inactive so YouTube iframe audio never gets throttled at 30s or paused by mobile occlusion */
   #tab-home:not(.active) {
     display: block !important;
-    position: absolute !important;
-    top: -99999px !important;
-    left: -99999px !important;
-    width: 380px !important;
-    height: 190px !important;
-    overflow: hidden !important;
-    opacity: 0 !important;
+    position: fixed !important;
+    bottom: 0 !important;
+    right: 0 !important;
+    width: 200px !important;
+    height: 120px !important;
+    z-index: -999 !important;
     pointer-events: none !important;
+    opacity: 0.25 !important;
   }
   @keyframes paneIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
@@ -761,7 +761,7 @@
     overflow: hidden;
     background: #080a14;
   }
-  /* LAYER 0: YouTube iframe (runs audio engine without expensive filters that lag mobile GPU) */
+  /* LAYER 0: YouTube iframe (kept visible at opacity 0.85 so mobile Chrome NEVER auto-pauses after 2s) */
   .hero-player-box iframe,
   #ytAudioPlayer,
   #ytAudioPlayer iframe {
@@ -772,7 +772,7 @@
     height: 100% !important;
     border: 0 !important;
     z-index: 0 !important;
-    opacity: 0.001 !important;
+    opacity: 0.85 !important;
     pointer-events: none !important;
     user-select: none !important;
     -webkit-user-select: none !important;
@@ -1974,7 +1974,7 @@
     top: 0 !important;
     left: 12px !important;
     right: 12px !important;
-    height: 14px !important;
+    height: 18px !important;
     display: flex !important;
     align-items: center !important;
     padding: 0 !important;
@@ -1987,24 +1987,24 @@
     display: none !important;
   }
   .player-scrubber-row .progress-bar-container {
-    height: 3px !important;
+    height: 4px !important;
     width: 100% !important;
-    border-radius: 3px !important;
+    border-radius: 4px !important;
     touch-action: none !important;
-    background: rgb(255 255 255 / .15) !important;
+    background: rgb(255 255 255 / .18) !important;
     cursor: pointer !important;
     overflow: visible !important;
   }
   .player-scrubber-row .progress-bar-container::before {
     content: '' !important;
     position: absolute !important;
-    inset: -12px 0 !important; /* 27px comfortable finger touch hit target */
+    inset: -14px 0 !important; /* 32px comfortable finger touch hit target */
     cursor: pointer !important;
   }
   .player-scrubber-row .progress-thumb {
-    width: 8px !important;
-    height: 8px !important;
-    right: -4px !important;
+    width: 10px !important;
+    height: 10px !important;
+    right: -5px !important;
     opacity: 1 !important;
     transform: translateY(-50%) scale(1) !important;
   }

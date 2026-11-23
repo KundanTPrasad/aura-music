@@ -661,6 +661,12 @@ function isAudioPlaying() {
   if (currentSource === "cached") {
     return nativeAudio && !nativeAudio.paused && !nativeAudio.ended;
   }
+  if (ytReady && ytPlayer && typeof ytPlayer.getPlayerState === "function") {
+    try {
+      const s = ytPlayer.getPlayerState();
+      return s === 1 || s === 3;
+    } catch (_) {}
+  }
   return playerIsPlaying;
 }
 
@@ -817,57 +823,55 @@ async function playTrack(t, list, back = false) {
   if (!back && state.current && state.current.videoId !== t.videoId) state.past = [...state.past.slice(-49), state.current];
   state.current = t;
 
-  // 1. Immediately unlock nativeAudio within the active user touch gesture
+  // Stop any previous native audio
   try {
-    nativeAudio.src = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
-    nativeAudio.play().catch(() => {});
+    nativeAudio.pause();
+    nativeAudio.removeAttribute("src");
+    nativeAudio.load();
   } catch (_) {}
 
-  // 2. Try Browser CacheStorage first (0ms latency, zero server bandwidth!)
+  // 1. Check if device has this song cached in Browser CacheStorage (0ms instant playback)
+  let cachedBlobUrl = null;
   try {
-    const cachedBlobUrl = await BrowserCache.getAudioBlobUrl(t.videoId);
-    if (cachedBlobUrl) {
-      currentSource = "cached";
-      if (ytPlayer && ytReady) {
-        try { ytPlayer.pauseVideo(); } catch (_) {}
-      }
-      nativeAudio.src = cachedBlobUrl;
-      nativeAudio.volume = state.muted ? 0 : state.volume;
-      nativeAudio.play().catch(e => console.warn("Browser cache play error:", e));
-      toast(`Playing from device cache: ${t.title}`, "zap");
-      finishTrackSetup(t);
-      return;
-    }
+    cachedBlobUrl = await BrowserCache.getAudioBlobUrl(t.videoId);
   } catch (_) {}
 
-  // 3. Play directly via server MP3 stream (native HTML5 <audio> - NO YouTube video pause!)
-  currentSource = "cached";
-  if (ytPlayer && ytReady) {
-    try { ytPlayer.pauseVideo(); } catch (_) {}
-  }
-  
-  toast(`Playing “${t.title}”…`, "disc");
-  nativeAudio.src = `${API}/api/audio/${t.videoId}.mp3`;
-  nativeAudio.volume = state.muted ? 0 : state.volume;
-  
-  nativeAudio.play().then(() => {
-    playerIsPlaying = true;
-    updatePlayIcons(true);
-    startYtTicker();
-    setTimeout(() => BrowserCache.putAudio(t.videoId, t), 4000);
-  }).catch(err => {
-    console.warn("Direct audio stream failed, falling back to YouTube:", err);
-    currentSource = "yt";
+  if (cachedBlobUrl) {
+    currentSource = "cached";
     if (ytPlayer && ytReady) {
-      playInPlayer(t);
-    } else {
-      pendingTrack = t;
-      createYTPlayer();
+      try { ytPlayer.pauseVideo(); } catch (_) {}
     }
-  });
+    nativeAudio.src = cachedBlobUrl;
+    nativeAudio.volume = state.muted ? 0 : state.volume;
+    nativeAudio.play().then(() => {
+      playerIsPlaying = true;
+      updatePlayIcons(true);
+      startYtTicker();
+    }).catch(e => {
+      console.warn("Browser cache play error, fallback to YouTube:", e);
+      currentSource = "yt";
+      playInPlayer(t);
+    });
+    toast(`Playing from device cache: ${t.title}`, "zap");
+    finishTrackSetup(t);
+    return;
+  }
 
+  // 2. Online streaming: Play INSTANTLY via YouTube player within active user touch gesture!
+  currentSource = "yt";
+  toast(`Playing “${t.title}”…`, "disc");
+  playInPlayer(t);
   finishTrackSetup(t);
+
+  // 3. Background caching: trigger server to prepare MP3 for future 0ms cache & download
+  setTimeout(() => {
+    api(`/api/cache/trigger/${t.videoId}`).catch(() => {});
+    setTimeout(() => {
+      BrowserCache.putAudio(t.videoId, t);
+    }, 6000);
+  }, 1000);
 }
+
 function togglePlay() {
   if (!state.current) {
     if (state.tracks && state.tracks[0]) return playTrack(state.tracks[0], state.tracks);
@@ -875,9 +879,9 @@ function togglePlay() {
   }
   if (currentSource === "cached") {
     if (nativeAudio.paused) {
+      playerIsPlaying = true;
+      updatePlayIcons(true);
       nativeAudio.play().then(() => {
-        playerIsPlaying = true;
-        updatePlayIcons(true);
         startYtTicker();
       }).catch(err => {
         console.warn("Native audio play failed:", err);
@@ -885,23 +889,23 @@ function togglePlay() {
         playInPlayer(state.current);
       });
     } else {
-      nativeAudio.pause();
       playerIsPlaying = false;
+      nativeAudio.pause();
       updatePlayIcons(false);
     }
     return;
   }
-  // If the iframe has this track loaded, pause/resume directly
-  if (ytReady && ytPlayer && loadedId === state.current.videoId) {
+  // YouTube source
+  if (ytReady && ytPlayer) {
     try {
-      const s = ytPlayer.getPlayerState?.();
-      if (s === 1) {
-        ytPlayer.pauseVideo();
+      const s = typeof ytPlayer.getPlayerState === "function" ? ytPlayer.getPlayerState() : -1;
+      if (s === 1) { // Currently playing -> pause
         playerIsPlaying = false;
+        ytPlayer.pauseVideo();
         updatePlayIcons(false);
-      } else {
-        ytPlayer.playVideo();
+      } else { // Paused or stopped -> resume
         playerIsPlaying = true;
+        ytPlayer.playVideo();
         updatePlayIcons(true);
         startYtTicker();
       }
@@ -1092,6 +1096,7 @@ function drag(node, onMove) {
     try { node.setPointerCapture(e.pointerId); } catch (_) {}
     let last = 0;
     state.dragging = (node === el.progressBarContainer);
+    state.lastScrubTime = Date.now();
     const at = ev => {
       const r = node.getBoundingClientRect();
       if (r.width > 0) {
@@ -1101,20 +1106,21 @@ function drag(node, onMove) {
     };
     const up = ev => {
       try { node.releasePointerCapture(ev.pointerId); } catch (_) {}
-      node.removeEventListener("pointermove", at);
-      node.removeEventListener("pointerup", up);
-      node.removeEventListener("pointercancel", up);
+      window.removeEventListener("pointermove", at);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
       const r = node.getBoundingClientRect();
       if (r.width > 0 && ev) {
         last = clamp((ev.clientX - r.left) / r.width, 0, 1);
       }
+      state.lastScrubTime = Date.now();
       onMove(last, true);
-      setTimeout(() => { state.dragging = false; }, 120);
+      setTimeout(() => { state.dragging = false; }, 150);
     };
     at(e);
-    node.addEventListener("pointermove", at);
-    node.addEventListener("pointerup", up);
-    node.addEventListener("pointercancel", up);
+    window.addEventListener("pointermove", at);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
   });
 }
 
@@ -1234,12 +1240,25 @@ function bind() {
     if (done) seekTo(f);
   });
   el.progressBarContainer?.addEventListener("click", e => {
+    if (Date.now() - (state.lastScrubTime || 0) < 300) return;
     const r = el.progressBarContainer.getBoundingClientRect();
     if (r.width > 0) {
       const f = clamp((e.clientX - r.left) / r.width, 0, 1);
       seekTo(f);
     }
   });
+  const scrubberRow = document.querySelector(".player-scrubber-row");
+  if (scrubberRow) {
+    scrubberRow.addEventListener("click", e => {
+      if (e.target === el.progressBarContainer || el.progressBarContainer.contains(e.target)) return;
+      if (Date.now() - (state.lastScrubTime || 0) < 300) return;
+      const r = el.progressBarContainer.getBoundingClientRect();
+      if (r.width > 0) {
+        const f = clamp((e.clientX - r.left) / r.width, 0, 1);
+        seekTo(f);
+      }
+    });
+  }
   el.progressBarContainer?.addEventListener("pointermove", e => {
     const r = el.progressBarContainer.getBoundingClientRect();
     if (r.width > 0) {
