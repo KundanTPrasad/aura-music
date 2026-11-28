@@ -64,7 +64,7 @@ document.addEventListener("error", e => {
 
 // ───────── State ─────────
 const state = {
-  user: null,
+  user: null, recommendations: null,
   tracks: [], results: [], dropSongs: [], suggestions: [], queue: store.get("queue", []), past: [],
   current: store.get("current", null), liked: store.get("liked", []), history: store.get("history", []),
   following: store.get("following", ARTISTS.filter(a => a.on).map(a => a.id)),
@@ -73,8 +73,28 @@ const state = {
   lyrics: { id: null, synced: false, lines: [], active: -1 }
 };
 const isLiked = id => state.liked.some(t => t.videoId === id);
-const findTrack = id => [state.results, state.tracks, state.queue, state.liked, state.history, state.dropSongs].flat().find(t => t.videoId === id);
-const listFor = n => ({ tracks: state.tracks, search: state.results, liked: state.liked, history: state.history, queue: state.queue, drop: state.dropSongs }[n] || state.tracks);
+const findTrack = id => [
+  state.results,
+  state.tracks,
+  state.recommendations?.jump || [],
+  state.recommendations?.trending || [],
+  state.queue,
+  state.liked,
+  state.history,
+  state.dropSongs
+].flat().find(t => t?.videoId === id);
+
+const listFor = n => ({
+  tracks: state.tracks,
+  trending: (state.recommendations?.trending && state.recommendations.trending.length) ? state.recommendations.trending : state.tracks,
+  charts: state.tracks,
+  recommendations: state.recommendations?.jump || [],
+  search: state.results,
+  liked: state.liked,
+  history: state.history,
+  queue: state.queue,
+  drop: state.dropSongs
+}[n] || state.tracks);
 
 // ───────── Firebase Auth & Cloud Firestore ─────────
 const firebaseConfig = {
@@ -149,10 +169,12 @@ function initAuth() {
       icons();
       toast(`Signed in as ${u.displayName || "User"}`, "user-check");
       await syncFromCloud(u);
+      loadRecommendations();
     } else {
       el.googleLoginBtn?.classList.remove("hide");
       el.userProfileGlass?.classList.add("hide");
       icons();
+      loadRecommendations();
     }
   });
 
@@ -210,6 +232,30 @@ const item = (t, list, right = "") => `
   </div>`;
 const empty = (msg, cols = 6) => `<tr><td colspan="${cols}" style="text-align:center;padding:36px;color:var(--text-tertiary)">${msg}</td></tr>`;
 
+async function loadRecommendations() {
+  try {
+    const uid = state.user?.uid || "";
+    const clientArtists = [...new Set([
+      ...state.history.map(t => t.artist).filter(Boolean),
+      ...state.liked.map(t => t.artist).filter(Boolean),
+      ...state.following.map(id => ARTISTS.find(a => a.id === id)?.name).filter(Boolean)
+    ])].slice(0, 5);
+
+    const q = new URLSearchParams();
+    if (uid) q.set("userId", uid);
+    if (clientArtists.length) q.set("recentArtists", clientArtists.join(","));
+
+    const data = await api(`/api/recommendations?${q.toString()}`);
+    if (data && data.ok) {
+      state.recommendations = data;
+      renderJump();
+      renderTracks();
+    }
+  } catch (err) {
+    console.warn("Could not load recommendations:", err);
+  }
+}
+
 function renderJump() {
   if (state.results.length) {
     el.quickJumpGrid.innerHTML = state.results.map(t => `
@@ -219,17 +265,32 @@ function renderJump() {
       </div>`).join("");
     el.jumpTitle.textContent = "Search results";
   } else {
-    // Blank for personalized user algorithm
-    el.quickJumpGrid.innerHTML = "";
-    el.jumpTitle.textContent = "Jump back in";
+    const jumpList = state.recommendations?.jump || [];
+    if (jumpList.length) {
+      el.quickJumpGrid.innerHTML = jumpList.map(t => `
+        <div class="quick-jump-card" data-act="play" data-id="${t.videoId}" data-list="recommendations" tabindex="0">
+          ${img(t, "quick-card-art")}<div class="quick-card-info"><h4 class="quick-card-title">${esc(t.title)}</h4><p class="quick-card-sub">${esc(t.artist)}</p></div>
+          <button class="quick-card-play-btn" aria-label="Play ${esc(t.title)}"><i data-lucide="play" class="fill-current"></i></button>
+        </div>`).join("");
+      const isPersonalized = state.recommendations?.type === "personalized";
+      const uName = state.user?.displayName ? state.user.displayName.split(" ")[0] : "";
+      el.jumpTitle.textContent = isPersonalized ? (uName ? `Jump back in, ${uName}` : "Jump back in") : "Community Favorites";
+    } else {
+      el.quickJumpGrid.innerHTML = "";
+      el.jumpTitle.textContent = "Jump back in";
+    }
   }
   icons();
 }
+
 function renderTracks() {
   const ts = state.tracks;
-  // Blank for personalized user algorithm
-  el.trendingTracklist.innerHTML = "";
-  el.chartsFullTracklist.innerHTML = ts.map((t, i) => row(t, i, { mid: "▲ Chart" })).join("") || empty("No chart data");
+  const trendingList = (state.recommendations?.trending && state.recommendations.trending.length)
+    ? state.recommendations.trending
+    : ts;
+
+  el.trendingTracklist.innerHTML = trendingList.slice(0, 15).map((t, i) => row(t, i, { list: "trending", mid: "🔥 Hot" })).join("") || empty("No trending data");
+  el.chartsFullTracklist.innerHTML = ts.map((t, i) => row(t, i, { list: "charts", mid: "▲ Chart" })).join("") || empty("No chart data");
   icons();
 }
 function renderLiked() {
@@ -1373,6 +1434,7 @@ async function loadTrending() {
       updateHero(state.tracks[0], false);
     }
     renderJump(); renderTracks(); renderQueue(); syncLikes();
+    loadRecommendations();
   } catch (e) {
     console.error(e); el.quickJumpGrid.innerHTML = `<div style="grid-column:1/-1;padding:24px;text-align:center;color:var(--text-tertiary)">Can’t reach the AURA server.<br><button class="glass-btn btn-secondary-glass" style="margin-top:12px" data-act="retry">Retry</button></div>`;
     el.heroTitle.textContent = "Server offline"; el.heroSubtitle.textContent = "Start it with: python server.py"; toast(`Can’t reach ${API}`, "wifi-off"); console.error("API base:", API);

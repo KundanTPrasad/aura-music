@@ -14,7 +14,7 @@ YouTube IFrame Player, so the server never touches audio streams.
 Run:  pip install -r requirements.txt && python server.py
 Env:  AURA_HOST (0.0.0.0)  PORT / AURA_PORT (5000)  AURA_DEBUG (0)
 """
-import os, re, time, json, logging, threading
+import os, re, time, json, logging, threading, math
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -416,6 +416,225 @@ def api_metadata_stats():
         "topArtists": sorted(artist_counts.items(), key=lambda x: x[1], reverse=True)[:20],
         "topTracks": sorted(track_counts.items(), key=lambda x: x[1], reverse=True)[:20]
     })
+
+
+recommendations_cache = TTLCache(ttl=45, size=100)
+
+
+def compute_recommendations(user_id=None, recent_artists=None):
+    cache_key = f"{user_id or 'guest'}:{(','.join(recent_artists or []))[:100]}"
+    hit = recommendations_cache.get(cache_key)
+    if hit is not None:
+        return hit
+
+    with meta_lock:
+        events = []
+        if METADATA_FILE.exists():
+            try:
+                events = json.loads(METADATA_FILE.read_text(encoding="utf-8"))
+            except Exception:
+                events = []
+
+    now = int(time.time())
+
+    # 1. Aggregate Community Tracks with recency decay
+    track_stats = {}
+    for ev in events:
+        vid = ev.get("videoId")
+        if not vid or not VIDEO_ID.match(vid):
+            continue
+        ts = ev.get("timestamp") or now
+        age_days = max(0.0, (now - ts) / 86400.0)
+        recency = math.exp(-0.1 * min(age_days, 60.0))
+
+        act = ev.get("action")
+        weight = 3.0 if act == "download" else (2.5 if ev.get("liked") else 1.0)
+        score = weight * recency
+
+        if vid not in track_stats:
+            dur = ev.get("duration") or 0
+            dur_text = ev.get("durationText") or ""
+            if not dur_text and dur:
+                mins = int(dur) // 60
+                secs = int(dur) % 60
+                dur_text = f"{mins}:{secs:02d}"
+            track_stats[vid] = {
+                "videoId": vid,
+                "title": ev.get("title") or "Unknown Title",
+                "artist": ev.get("artist") or "Unknown Artist",
+                "album": ev.get("album") or "Single",
+                "duration": dur,
+                "durationText": dur_text or "3:30",
+                "cover": ev.get("cover") or f"/api/thumbnail/{vid}.jpg",
+                "thumbnailUrl": f"/api/thumbnail/{vid}.jpg",
+                "score": 0.0,
+                "plays": 0,
+                "likes": 0,
+                "downloads": 0,
+            }
+
+        track_stats[vid]["score"] += score
+        if act == "download":
+            track_stats[vid]["downloads"] += 1
+        elif ev.get("liked"):
+            track_stats[vid]["likes"] += 1
+        else:
+            track_stats[vid]["plays"] += 1
+
+    sorted_community = sorted(track_stats.values(), key=lambda x: x["score"], reverse=True)
+
+    # 2. Extract user persona profile
+    user_events = []
+    if user_id and user_id != "guest":
+        user_events = [ev for ev in events if ev.get("userId") == user_id]
+
+    user_top_artists = []
+    user_played_vids = set()
+    user_track_scores = {}
+
+    if recent_artists:
+        for a in recent_artists:
+            a_clean = a.strip()
+            if a_clean and a_clean not in user_top_artists:
+                user_top_artists.append(a_clean)
+
+    if user_events:
+        user_artist_weights = {}
+        for ev in user_events:
+            vid = ev.get("videoId")
+            if vid:
+                user_played_vids.add(vid)
+                weight = 3 if ev.get("action") == "download" else (2 if ev.get("liked") else 1)
+                user_track_scores[vid] = user_track_scores.get(vid, 0) + weight
+            a = ev.get("artist")
+            if a:
+                user_artist_weights[a] = user_artist_weights.get(a, 0) + 1
+        for a, _ in sorted(user_artist_weights.items(), key=lambda x: x[1], reverse=True):
+            if a not in user_top_artists:
+                user_top_artists.append(a)
+
+    is_personalized = bool(user_events or user_top_artists)
+
+    # Global trending tracks pool
+    global_trending = []
+    try:
+        cached_t = trending.get("t")
+        if cached_t and cached_t.get("tracks"):
+            global_trending = cached_t["tracks"]
+        else:
+            global_trending = format_tracks(ytmusic.search("Top Global Hits", filter="songs", limit=25))
+    except Exception as e:
+        log.warning("recommendations global trending fallback error: %s", e)
+
+    # --- BUILD JUMP SECTION (6 tracks) ---
+    jump_tracks = []
+    jump_vids = set()
+
+    if is_personalized:
+        # Step A: Up to 3 user's highest scored / most replayed tracks for quick continuation
+        user_sorted_vids = sorted(user_track_scores.keys(), key=lambda v: user_track_scores[v], reverse=True)
+        for vid in user_sorted_vids:
+            if vid in track_stats and vid not in jump_vids:
+                jump_tracks.append(track_stats[vid])
+                jump_vids.add(vid)
+            if len(jump_tracks) >= 3:
+                break
+
+        # Step B: 3 Fresh Discoveries from user's favorite artists that they haven't heard yet
+        for tr in sorted_community:
+            if tr["videoId"] not in user_played_vids and tr["videoId"] not in jump_vids:
+                if any(fav.lower() in tr["artist"].lower() for fav in user_top_artists[:3]):
+                    jump_tracks.append(tr)
+                    jump_vids.add(tr["videoId"])
+                    if len(jump_tracks) >= 6:
+                        break
+
+        # If still < 6, query YouTube Music for user's #1 favorite artist to discover fresh songs
+        if len(jump_tracks) < 6 and user_top_artists:
+            try:
+                fresh_results = search_songs(f"{user_top_artists[0]} songs", 8)
+                for tr in fresh_results:
+                    if tr["videoId"] not in user_played_vids and tr["videoId"] not in jump_vids:
+                        jump_tracks.append(tr)
+                        jump_vids.add(tr["videoId"])
+                        if len(jump_tracks) >= 6:
+                            break
+            except Exception:
+                pass
+
+        # Fill remaining slots with top community or global hits
+        for tr in sorted_community + global_trending:
+            if tr["videoId"] not in jump_vids:
+                jump_tracks.append(tr)
+                jump_vids.add(tr["videoId"])
+                if len(jump_tracks) >= 6:
+                    break
+    else:
+        # New User flow: Top Community Tracks
+        for tr in sorted_community:
+            if tr["videoId"] not in jump_vids:
+                jump_tracks.append(tr)
+                jump_vids.add(tr["videoId"])
+                if len(jump_tracks) >= 6:
+                    break
+        # Fallback to global trending if community has < 6 songs
+        for tr in global_trending:
+            if tr["videoId"] not in jump_vids:
+                jump_tracks.append(tr)
+                jump_vids.add(tr["videoId"])
+                if len(jump_tracks) >= 6:
+                    break
+
+    # --- BUILD TRENDING SECTION (15 tracks) ---
+    trending_tracks = []
+    trending_vids = set()
+
+    if is_personalized:
+        all_pool = sorted_community + global_trending
+        ranked = []
+        for tr in all_pool:
+            vid = tr.get("videoId")
+            if not vid or vid in trending_vids:
+                continue
+            trending_vids.add(vid)
+            base_score = tr.get("score", 1.0)
+            if any(fav.lower() in tr.get("artist", "").lower() for fav in user_top_artists[:5]):
+                base_score += 50.0
+            ranked.append((base_score, tr))
+
+        ranked.sort(key=lambda x: x[0], reverse=True)
+        trending_tracks = [item[1] for item in ranked[:15]]
+    else:
+        # New User flow: 50% Top Community Hits + 50% Global Hits
+        for tr in sorted_community[:8]:
+            if tr["videoId"] not in trending_vids:
+                trending_tracks.append(tr)
+                trending_vids.add(tr["videoId"])
+        for tr in global_trending:
+            if tr["videoId"] not in trending_vids:
+                trending_tracks.append(tr)
+                trending_vids.add(tr["videoId"])
+            if len(trending_tracks) >= 15:
+                break
+
+    result = {
+        "ok": True,
+        "type": "personalized" if is_personalized else "community",
+        "topArtists": user_top_artists[:5],
+        "jump": jump_tracks[:6],
+        "trending": trending_tracks[:15]
+    }
+    recommendations_cache.set(cache_key, result)
+    return result
+
+
+@app.route("/api/recommendations")
+def api_recommendations():
+    user_id = request.args.get("userId", "").strip() or None
+    raw_artists = request.args.get("recentArtists", "").strip()
+    recent_artists = [a.strip() for a in raw_artists.split(",") if a.strip()] if raw_artists else None
+    data = compute_recommendations(user_id=user_id, recent_artists=recent_artists)
+    return jsonify(data)
 
 
 @app.route("/api/download/<video_id>.mp3")
