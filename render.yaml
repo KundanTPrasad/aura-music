@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: aura-music
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn --chdir aura server:app -b 0.0.0.0:$PORT -w 1 --threads 8 -t 120
+    plan: free
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
