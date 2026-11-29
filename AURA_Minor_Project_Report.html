@@ -1,0 +1,1335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>AURA // Minor Project Report - LNCT Bhopal</title>
+<style>
+    @page {
+        size: A4 portrait;
+        margin: 14mm 16mm 14mm 16mm;
+    }
+    * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+    }
+    body {
+        font-family: 'Times New Roman', Times, serif;
+        font-size: 11pt;
+        line-height: 1.35;
+        color: #111;
+        background: #f4f6f9;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+    .page-container {
+        width: 210mm;
+        margin: 0 auto;
+        background: transparent;
+    }
+    .page {
+        width: 210mm;
+        height: 297mm;
+        padding: 14mm 18mm 14mm 18mm;
+        margin: 0 auto 10mm auto;
+        background: #ffffff;
+        position: relative;
+        box-sizing: border-box;
+        overflow: hidden;
+        page-break-after: always;
+        page-break-inside: avoid;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+    }
+    @media print {
+        body {
+            background: #ffffff;
+        }
+        .page-container {
+            width: 100%;
+            margin: 0;
+        }
+        .page {
+            margin: 0;
+            box-shadow: none;
+            width: 210mm;
+            height: 297mm;
+            padding: 14mm 18mm 14mm 18mm;
+            page-break-after: always;
+        }
+    }
+    
+    /* Running Header & Footer */
+    .running-header {
+        position: absolute;
+        top: 8mm;
+        left: 18mm;
+        right: 18mm;
+        height: 6mm;
+        border-bottom: 0.8pt solid #333;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 8pt;
+        font-style: italic;
+        color: #444;
+    }
+    .running-footer {
+        position: absolute;
+        bottom: 8mm;
+        left: 18mm;
+        right: 18mm;
+        height: 6mm;
+        border-top: 0.8pt solid #333;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 8.5pt;
+        font-weight: 500;
+        color: #333;
+    }
+
+    /* Typography & Hierarchy */
+    h1.chapter-title {
+        font-size: 15.5pt;
+        font-weight: bold;
+        text-align: center;
+        text-transform: uppercase;
+        margin: 3mm 0 1mm 0;
+        letter-spacing: 0.5px;
+        color: #990000;
+    }
+    h2.chapter-subtitle {
+        font-size: 12.5pt;
+        font-weight: bold;
+        text-align: center;
+        text-transform: uppercase;
+        margin-bottom: 3.5mm;
+        padding-bottom: 1.5mm;
+        border-bottom: 1.5pt double #990000;
+        color: #111;
+    }
+    h3.section-title {
+        font-size: 11pt;
+        font-weight: bold;
+        margin: 2.5mm 0 1.2mm 0;
+        color: #111;
+        border-left: 3pt solid #990000;
+        padding-left: 2mm;
+    }
+    h4.subsection-title {
+        font-size: 10.5pt;
+        font-weight: bold;
+        margin: 1.8mm 0 1mm 0;
+        color: #222;
+    }
+    p {
+        text-align: justify;
+        margin-bottom: 1.8mm;
+        text-indent: 4mm;
+        font-size: 10.5pt;
+    }
+    p.no-indent {
+        text-indent: 0;
+    }
+    ul, ol {
+        margin: 1mm 0 2mm 7mm;
+        font-size: 10pt;
+    }
+    li {
+        margin-bottom: 1mm;
+        text-align: justify;
+    }
+    
+    /* Tables */
+    table.report-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 2mm 0 3mm 0;
+        font-size: 9pt;
+    }
+    table.report-table th, table.report-table td {
+        border: 1pt solid #444;
+        padding: 4pt 6pt;
+        text-align: left;
+    }
+    table.report-table th {
+        background: #f2f2f2;
+        font-weight: bold;
+        color: #111;
+    }
+    table.report-table tr:nth-child(even) {
+        background: #fafafa;
+    }
+    
+    /* Code / Algorithm Blocks */
+    .algo-box {
+        background: #f9f9fa;
+        border: 1pt solid #ccc;
+        border-left: 3pt solid #0284c7;
+        padding: 5pt 7pt;
+        font-family: 'Courier New', Courier, monospace;
+        font-size: 8.5pt;
+        line-height: 1.3;
+        margin: 2mm 0;
+        border-radius: 2pt;
+    }
+    .formula-box {
+        background: #fbfbfb;
+        border: 1pt solid #ddd;
+        text-align: center;
+        font-size: 10.5pt;
+        font-weight: bold;
+        padding: 4pt;
+        margin: 2.5mm 0;
+        font-style: italic;
+    }
+
+    /* Snapshot containers */
+    .figure-container {
+        width: 100%;
+        text-align: center;
+        margin: 2mm 0 3mm 0;
+    }
+    .figure-img {
+        max-width: 98%;
+        max-height: 82mm;
+        object-fit: contain;
+        border: 1pt solid #bbb;
+        box-shadow: 0 1pt 4pt rgba(0,0,0,0.1);
+        border-radius: 2pt;
+    }
+    .figure-caption {
+        font-size: 8.5pt;
+        font-style: italic;
+        color: #444;
+        margin-top: 1.5mm;
+    }
+
+    /* Diagrams */
+    .diag-box {
+        border: 1pt solid #990000;
+        background: #fff;
+        padding: 4pt;
+        margin: 2mm 0;
+        border-radius: 2pt;
+    }
+</style>
+</head>
+<body>
+<div class="page-container">
+
+<!-- ==========================================
+     PAGE 1: TITLE / COVER PAGE
+========================================== -->
+<div class="page" id="page-1" style="display:flex; flex-direction:column; justify-content:space-between; text-align:center; padding:18mm 20mm 15mm 20mm;">
+    <div>
+        <p class="no-indent" style="font-size:15pt; font-weight:bold; letter-spacing:0.5px; color:#111; margin-bottom:2mm;">A MINOR PROJECT REPORT ON</p>
+        <div style="border: 2pt solid #990000; padding: 4mm 2mm; margin: 2mm auto 4mm auto; max-width:92%; background:#fff9f9;">
+            <h1 style="font-size:16.5pt; font-weight:800; color:#990000; line-height:1.25; margin:0;">AURA: AN INTELLIGENT WEB MUSIC STREAMING SYSTEM WITH ADAPTIVE RECOMMENDATIONS AND CLIENT-SIDE HYBRID CACHING</h1>
+        </div>
+        <p class="no-indent" style="font-size:10.5pt; margin-top:2mm; font-style:italic;">
+            Submitted in partial fulfillment of the requirements for the award of the degree of
+        </p>
+        <p class="no-indent" style="font-size:12pt; font-weight:bold; margin-top:1.5mm; color:#111;">
+            BACHELOR OF TECHNOLOGY<br>
+            <span style="font-size:11pt; font-weight:600; color:#444;">IN<br>ARTIFICIAL INTELLIGENCE & DATA SCIENCE</span>
+        </p>
+    </div>
+
+    <div style="margin: 3mm 0;">
+        <p class="no-indent" style="font-size:10pt; font-weight:600; text-transform:uppercase; color:#444; margin-bottom:1.5mm;">Submitted to:</p>
+        <p class="no-indent" style="font-size:12pt; font-weight:bold; color:#111; line-height:1.2;">
+            RAJIV GANDHI PROUDYOGIKI VISHWAVIDYALAYA<br>
+            <span style="font-size:10pt; font-weight:normal;">BHOPAL (M.P.)</span>
+        </p>
+        <div style="margin: 3mm auto; display:flex; justify-content:center; gap:8mm; align-items:center;">
+            {{LOGO_RGPV}}
+            {{LOGO_LNCT}}
+        </div>
+    </div>
+
+    <div style="display:flex; justify-content:space-between; align-items:flex-end; text-align:left; margin-top:2mm; padding: 0 4mm;">
+        <div>
+            <p class="no-indent" style="font-size:9.5pt; font-weight:bold; text-transform:uppercase; color:#990000; margin-bottom:1mm;">Submitted By:</p>
+            <p class="no-indent" style="font-size:11pt; font-weight:bold; color:#111;">KUNDAN PRASAD</p>
+            <p class="no-indent" style="font-size:10pt; color:#333;">Enrollment No: 0103AD221085</p>
+            <p class="no-indent" style="font-size:9.5pt; color:#555;">B.Tech AIDS, 7th Semester</p>
+        </div>
+        <div style="text-align:right;">
+            <p class="no-indent" style="font-size:9.5pt; font-weight:bold; text-transform:uppercase; color:#990000; margin-bottom:1mm;">Under the Supervision of:</p>
+            <p class="no-indent" style="font-size:11pt; font-weight:bold; color:#111;">Dr. SWAGATIKA LENKA</p>
+            <p class="no-indent" style="font-size:9.5pt; color:#333;">Associate Professor</p>
+            <p class="no-indent" style="font-size:9.5pt; font-weight:bold; color:#111; margin-top:1mm;">Prof. ADARSH RAUSHAN</p>
+            <p class="no-indent" style="font-size:9pt; color:#333;">Assistant Professor & Guide</p>
+        </div>
+    </div>
+
+    <div style="border-top:1pt solid #ccc; padding-top:2.5mm; margin-top:2mm;">
+        <p class="no-indent" style="font-size:11pt; font-weight:bold; color:#990000;">DEPARTMENT OF ARTIFICIAL INTELLIGENCE & DATA SCIENCE</p>
+        <p class="no-indent" style="font-size:12.5pt; font-weight:800; color:#111;">LAKSHMI NARAIN COLLEGE OF TECHNOLOGY, BHOPAL</p>
+        <p class="no-indent" style="font-size:10pt; font-weight:bold; color:#444; margin-top:0.5mm;">ACADEMIC SESSION: 2025 – 2026</p>
+    </div>
+</div>
+
+<!-- ==========================================
+     PAGE 2: CERTIFICATE
+========================================== -->
+<div class="page" id="page-2">
+    <div class="running-header">
+        <span>AURA // Minor Project Report</span>
+        <span>Certificate</span>
+    </div>
+
+    <div style="text-align:center; margin-top:4mm;">
+        <p class="no-indent" style="font-size:13pt; font-weight:bold; color:#990000;">LAKSHMI NARAIN COLLEGE OF TECHNOLOGY, BHOPAL</p>
+        <p class="no-indent" style="font-size:11pt; font-weight:bold; color:#333;">DEPARTMENT OF ARTIFICIAL INTELLIGENCE & DATA SCIENCE</p>
+        <div style="width:50px; height:2pt; background:#990000; margin:2mm auto;"></div>
+    </div>
+
+    <div style="text-align:center; margin: 4mm 0 6mm 0;">
+        <div style="display:inline-block; border: 1.5pt solid #111; padding: 2mm 12mm;">
+            <h2 style="font-size:14pt; font-weight:bold; letter-spacing:1px; margin:0;">CERTIFICATE</h2>
+        </div>
+    </div>
+
+    <p style="line-height:1.65; font-size:11pt; margin-bottom:5mm;">
+        This is to certify that the minor project work entitled <strong>“AURA: AN INTELLIGENT WEB MUSIC STREAMING SYSTEM WITH ADAPTIVE RECOMMENDATIONS AND CLIENT-SIDE HYBRID CACHING”</strong> has been satisfactorily completed and submitted by <strong>KUNDAN PRASAD (Enrollment No: 0103AD221085)</strong>, student of Bachelor of Technology in Department of Artificial Intelligence & Data Science, Lakshmi Narain College of Technology, Bhopal.
+    </p>
+
+    <p style="line-height:1.65; font-size:11pt; margin-bottom:5mm;">
+        This report is a bonafide record of the original project work carried out under our guidance and supervision in partial fulfillment of the requirements for the award of the degree of <strong>Bachelor of Technology in Artificial Intelligence & Data Science</strong> affiliated to <strong>Rajiv Gandhi Proudyogiki Vishwavidyalaya (RGPV), Bhopal (M.P.)</strong> during the academic session <strong>2025–2026</strong>.
+    </p>
+
+    <p style="line-height:1.65; font-size:11pt; margin-bottom:12mm;">
+        To the best of our knowledge, the matter embodied in this project report has not been submitted to any other University or Institution for the award of any degree or diploma.
+    </p>
+
+    <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-top:14mm; padding:0 2mm;">
+        <div style="text-align:center; width:45%;">
+            <div style="border-bottom:1pt solid #111; width:70%; margin:0 auto 2mm auto;"></div>
+            <p class="no-indent" style="font-size:10.5pt; font-weight:bold;">Prof. Adarsh Raushan / Dr. Swagatika Lenka</p>
+            <p class="no-indent" style="font-size:9pt; color:#444;">Project Guide(s) / Associate Professor</p>
+            <p class="no-indent" style="font-size:9pt; color:#444;">Dept. of AI & Data Science</p>
+        </div>
+        <div style="text-align:center; width:45%;">
+            <div style="border-bottom:1pt solid #111; width:70%; margin:0 auto 2mm auto;"></div>
+            <p class="no-indent" style="font-size:10.5pt; font-weight:bold;">Dr. Tripti Saxena</p>
+            <p class="no-indent" style="font-size:9pt; color:#444;">Professor & Head of Department</p>
+            <p class="no-indent" style="font-size:9pt; color:#444;">Dept. of AI & Data Science</p>
+        </div>
+    </div>
+
+    <div class="running-footer">
+        <span>LNCT Bhopal | Minor Project</span>
+        <span>Page 2 of 20</span>
+    </div>
+</div>
+
+<!-- ==========================================
+     PAGE 3: ACKNOWLEDGEMENT
+========================================== -->
+<div class="page" id="page-3">
+    <div class="running-header">
+        <span>AURA // Minor Project Report</span>
+        <span>Acknowledgement</span>
+    </div>
+
+    <div style="text-align:center; margin-top:4mm;">
+        <p class="no-indent" style="font-size:13pt; font-weight:bold; color:#990000;">LAKSHMI NARAIN COLLEGE OF TECHNOLOGY, BHOPAL</p>
+        <p class="no-indent" style="font-size:11pt; font-weight:bold; color:#333;">DEPARTMENT OF ARTIFICIAL INTELLIGENCE & DATA SCIENCE</p>
+        <div style="width:50px; height:2pt; background:#990000; margin:2mm auto;"></div>
+    </div>
+
+    <div style="text-align:center; margin: 4mm 0 6mm 0;">
+        <div style="display:inline-block; border: 1.5pt solid #111; padding: 2mm 12mm;">
+            <h2 style="font-size:14pt; font-weight:bold; letter-spacing:1px; margin:0;">ACKNOWLEDGEMENT</h2>
+        </div>
+    </div>
+
+    <p style="line-height:1.6; font-size:10.5pt; margin-bottom:4.5mm;">
+        I express my deepest sense of gratitude and sincere thanks to my revered guide <strong>Prof. Adarsh Raushan</strong> and project supervisor <strong>Dr. Swagatika Lenka</strong> (Associate Professor, Department of Artificial Intelligence & Data Science, LNCT Bhopal) for their intellectual guidance, constructive suggestions, and continuous encouragement throughout the conception, architectural design, and completion of this minor project work.
+    </p>
+
+    <p style="line-height:1.6; font-size:10.5pt; margin-bottom:4.5mm;">
+        I extend my heartfelt indebtedness and profound thanks to <strong>Dr. Tripti Saxena</strong>, Professor & Head of the Department (AIDS), for providing the necessary computing resources, departmental facilities, and an inspiring academic atmosphere that fostered the realization of this project.
+    </p>
+
+    <p style="line-height:1.6; font-size:10.5pt; margin-bottom:4.5mm;">
+        I am immensely grateful to the respected <strong>Management and Principals of Lakshmi Narain College of Technology, Bhopal</strong> for providing an excellent institutional environment with modern lab infrastructure that enabled me to experiment, test, and benchmark this software application on both desktop and mobile platforms.
+    </p>
+
+    <p style="line-height:1.6; font-size:10.5pt; margin-bottom:4.5mm;">
+        Special gratitude is due to all faculty members, technical assistants, and lab in-charges of the Department of AIDS for their indirect help, technical feedback, and cooperation during various phases of software requirement analysis and testing.
+    </p>
+
+    <p style="line-height:1.6; font-size:10.5pt; margin-bottom:12mm;">
+        Lastly, I express my warm appreciation to my family members and batchmates whose unwavering moral support, patience, and motivation kept my spirit high during the demanding development cycles of this project.
+    </p>
+
+    <div style="text-align:right; margin-top:8mm; padding-right:6mm;">
+        <p class="no-indent" style="font-size:11pt; font-weight:bold;">Kundan Prasad</p>
+        <p class="no-indent" style="font-size:10pt;">Enrollment No: 0103AD221085</p>
+        <p class="no-indent" style="font-size:9.5pt; color:#444;">Department of Artificial Intelligence & Data Science</p>
+        <p class="no-indent" style="font-size:9.5pt; color:#444;">Lakshmi Narain College of Technology, Bhopal</p>
+    </div>
+
+    <div class="running-footer">
+        <span>LNCT Bhopal | Minor Project</span>
+        <span>Page 3 of 20</span>
+    </div>
+</div>
+
+<!-- ==========================================
+     PAGE 4: INDEX / TABLE OF CONTENTS
+========================================== -->
+<div class="page" id="page-4">
+    <div class="running-header">
+        <span>AURA // Minor Project Report</span>
+        <span>Table of Contents</span>
+    </div>
+
+    <div style="text-align:center; margin-top:2mm; margin-bottom:4mm;">
+        <h2 style="font-size:14pt; font-weight:bold; text-transform:uppercase; border-bottom:1.5pt solid #990000; display:inline-block; padding-bottom:1mm;">TABLE OF CONTENTS</h2>
+    </div>
+
+    <table class="report-table" style="font-size:9pt; margin-top:1mm;">
+        <thead>
+            <tr style="background:#990000; color:#fff;">
+                <th style="width:12%; text-align:center;">CHAPTER</th>
+                <th style="width:73%;">TITLE / TOPIC</th>
+                <th style="width:15%; text-align:center;">PAGE NO.</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr><td style="text-align:center;">—</td><td><strong>Cover Page & Title Block</strong></td><td style="text-align:center;">1</td></tr>
+            <tr><td style="text-align:center;">—</td><td><strong>Certificate of Approval</strong></td><td style="text-align:center;">2</td></tr>
+            <tr><td style="text-align:center;">—</td><td><strong>Acknowledgement</strong></td><td style="text-align:center;">3</td></tr>
+            <tr><td style="text-align:center;">—</td><td><strong>Table of Contents</strong></td><td style="text-align:center;">4</td></tr>
+            <tr><td style="text-align:center;"><strong>1</strong></td><td><strong>PROBLEM DOMAIN DESCRIPTION</strong><br><span style="font-size:8pt; color:#555;">1.1 Introduction | 1.2 Key Streaming Bottlenecks | 1.3 User Impact | 1.4 Problem Statement</span></td><td style="text-align:center;">5</td></tr>
+            <tr><td style="text-align:center;"><strong>2</strong></td><td><strong>LITERATURE SURVEY & COMPARATIVE STUDY</strong><br><span style="font-size:8pt; color:#555;">2.1 Survey of Existing Systems | 2.2 Comparative Matrix | 2.3 Identified Research Gaps</span></td><td style="text-align:center;">6</td></tr>
+            <tr><td style="text-align:center;"><strong>3</strong></td><td><strong>PROJECT OBJECTIVE & SCOPE</strong><br><span style="font-size:8pt; color:#555;">3.1 Primary & Secondary Objectives | 3.2 Methodology | 3.3 Scope & Boundaries</span></td><td style="text-align:center;">7</td></tr>
+            <tr><td style="text-align:center;"><strong>4</strong></td><td><strong>SOFTWARE REQUIREMENT SPECIFICATION (SRS)</strong><br><span style="font-size:8pt; color:#555;">4.1 Functional Requirements (FR1-FR6) | 4.2 Non-Functional Requirements</span></td><td style="text-align:center;">8</td></tr>
+            <tr><td style="text-align:center;"><strong>5</strong></td><td><strong>SYSTEM DESIGN & MULTI-TIER ARCHITECTURE</strong><br><span style="font-size:8pt; color:#555;">5.1 Multi-Tier System Architecture | 5.2 Block Diagram | 5.3 Communication Protocols</span></td><td style="text-align:center;">9</td></tr>
+            <tr><td style="text-align:center;"><strong>5 (B)</strong></td><td><strong>DETAILED DESIGN: ERD & DATA FLOW DIAGRAMS</strong><br><span style="font-size:8pt; color:#555;">5.4 Entity-Relationship Model | 5.5 DFD Level 0 (Context) | 5.6 DFD Level 1 Pipeline</span></td><td style="text-align:center;">10</td></tr>
+            <tr><td style="text-align:center;"><strong>6</strong></td><td><strong>HARDWARE & SOFTWARE ENVIRONMENT</strong><br><span style="font-size:8pt; color:#555;">6.1 Hardware Platform | 6.2 Software Stack Matrix | 6.3 Third-Party Services</span></td><td style="text-align:center;">11</td></tr>
+            <tr><td style="text-align:center;"><strong>7</strong></td><td><strong>SYSTEM SNAPSHOTS: DESKTOP EXPERIENCE</strong><br><span style="font-size:8pt; color:#555;">Fig 7.1 Desktop Dashboard, Hero Spotlight, Spectrum Visualizer & Trending Table</span></td><td style="text-align:center;">12</td></tr>
+            <tr><td style="text-align:center;"><strong>7 (B)</strong></td><td><strong>SYSTEM SNAPSHOTS: PLAYER DOCK & LYRICS ENGINE</strong><br><span style="font-size:8pt; color:#555;">Fig 7.2 Floating Master Player Dock | Fig 7.3 Real-Time Timestamped Synced Lyrics</span></td><td style="text-align:center;">13</td></tr>
+            <tr><td style="text-align:center;"><strong>7 (C)</strong></td><td><strong>SYSTEM SNAPSHOTS: RESPONSIVE MOBILE EXPERIENCE</strong><br><span style="font-size:8pt; color:#555;">Fig 7.4 Mobile Momentum Layout | Fig 7.5 Mobile Touch Scrubber & Auto-Search</span></td><td style="text-align:center;">14</td></tr>
+            <tr><td style="text-align:center;"><strong>8</strong></td><td><strong>KEY ALGORITHMS: HYBRID RECOMMENDATION ENGINE</strong><br><span style="font-size:8pt; color:#555;">8.1 Community Affinity Scoring | Exponential Recency Decay | Taste Profiling</span></td><td style="text-align:center;">15</td></tr>
+            <tr><td style="text-align:center;"><strong>8 (B)</strong></td><td><strong>KEY ALGORITHMS: ZERO-CLOUD-COST CACHING ENGINE</strong><br><span style="font-size:8pt; color:#555;">8.2 Browser CacheStorage API | LRU-50 Eviction Strategy | Predictive Prefetching</span></td><td style="text-align:center;">16</td></tr>
+            <tr><td style="text-align:center;"><strong>8 (C)</strong></td><td><strong>CRITICAL ENGINEERING CHALLENGES & OVERCOMING THEM</strong><br><span style="font-size:8pt; color:#555;">8.3 Mobile 2s Occlusion Auto-Pause Fix | 8.4 Scrubber Desync & Debounce | 8.5 Gesture Tokens</span></td><td style="text-align:center;">17</td></tr>
+            <tr><td style="text-align:center;"><strong>9</strong></td><td><strong>PROJECT LIMITATIONS & CHOKEPOINTS</strong><br><span style="font-size:8pt; color:#555;">9.1 API Rate-Limiting | 9.2 iOS Safari Cache Storage Limits | 9.3 Single-Node Lock</span></td><td style="text-align:center;">18</td></tr>
+            <tr><td style="text-align:center;"><strong>9 (B)</strong></td><td><strong>FUTURE SCOPE & UPCOMING FEATURES</strong><br><span style="font-size:8pt; color:#555;">9.4 WebSocket Party Rooms | 9.5 AI Emotion Detection | 9.6 Lossless FLAC | PWA</span></td><td style="text-align:center;">19</td></tr>
+            <tr><td style="text-align:center;"><strong>10</strong></td><td><strong>CONCLUSION & BIBLIOGRAPHY REFERENCES</strong><br><span style="font-size:8pt; color:#555;">10.1 Concluding Remarks | 10.2 Academic & IEEE Standards References</span></td><td style="text-align:center;">20</td></tr>
+        </tbody>
+    </table>
+
+    <div class="running-footer">
+        <span>LNCT Bhopal | Minor Project</span>
+        <span>Page 4 of 20</span>
+    </div>
+</div>
+
+<!-- ==========================================
+     PAGE 5: CHAPTER 1: PROBLEM DOMAIN
+========================================== -->
+<div class="page" id="page-5">
+    <div class="running-header">
+        <span>AURA // Minor Project Report</span>
+        <span>Chapter 1: Problem Domain</span>
+    </div>
+
+    <h1 class="chapter-title">CHAPTER 1</h1>
+    <h2 class="chapter-subtitle">PROBLEM DOMAIN DESCRIPTION</h2>
+
+    <h3 class="section-title">1.1 Introduction</h3>
+    <p>
+        The digital entertainment landscape has experienced a monumental paradigm shift over the past decade. Traditional physical music distribution media (such as CDs and cassette tapes) and static file downloads have been almost entirely superseded by on-demand cloud music streaming architectures. Today, billions of global users rely on internet-enabled web and mobile clients to consume audio content instantaneously.
+    </p>
+    <p>
+        However, delivering low-latency audio across heterogeneous networks—ranging from gigabit fiber connections to fluctuating 3G/4G cellular networks on budget smartphones—presents severe technological and infrastructural hurdles for contemporary software engineers.
+    </p>
+
+    <h3 class="section-title">1.2 Key Structural Bottlenecks in Current Music Platforms</h3>
+    <p>
+        Modern commercial music streaming applications exhibit several foundational bottlenecks:
+    </p>
+    <ul>
+        <li><strong>Prohibitive Cloud Storage and Egress Costs:</strong> Storing millions of high-definition audio tracks on central cloud object storage (e.g., AWS S3, Google Cloud Storage) and repeatedly streaming the exact same media files on user replay incurs staggering recurring server expenses. For independent developers and educational institutions, hosting full-length audio tracks centrally is financially unsustainable.</li>
+        <li><strong>Generic, Static "Cold-Start" Recommendations:</strong> Conventional music recommendation engines depend heavily on deep collaborative filtering matrices requiring weeks of explicit user profiling. New or unauthenticated users are presented with static, irrelevant playlists that fail to engage them.</li>
+        <li><strong>Mobile Browser Battery & Occlusion Throttling:</strong> Modern mobile WebKit and Blink engines (Safari iOS, Chrome Android) enforce aggressive power-saving policies that automatically pause background iframes and media elements that exhibit low opacity or occluded viewport positioning.</li>
+    </ul>
+
+    <h3 class="section-title">1.3 Impact on Users and Ecosystem</h3>
+    <p>
+        The compounding effect of these bottlenecks results in high buffering latencies, redundant mobile data consumption, poor personalization for new visitors, and frustrating playback halts whenever mobile screens dim or browser tabs lose active visibility.
+    </p>
+
+    <h3 class="section-title">1.4 Formal Problem Statement</h3>
+    <div class="diag-box" style="background:#fef2f2; border-color:#990000; padding:6pt 8pt;">
+        <p class="no-indent" style="font-size:9.5pt; font-weight:bold; color:#990000;">PROBLEM STATEMENT:</p>
+        <p class="no-indent" style="font-size:9.5pt; font-style:italic; color:#111; margin-top:1mm;">
+            “To design, architect, and deploy a responsive, framework-independent web music streaming system that achieves zero cloud storage expenditure through client-side browser cache management, delivers dynamic mathematical recommendations for both cold-start and signed-in users, renders hardware-accelerated 60 FPS real-time audio spectrum visualizers, and resolves mobile browser background throttling bugs.”
+        </p>
+    </div>
+
+    <div class="running-footer">
+        <span>LNCT Bhopal | Minor Project</span>
+        <span>Page 5 of 20</span>
+    </div>
+</div>
+
+<!-- ==========================================
+     PAGE 6: CHAPTER 2: LITERATURE SURVEY
+========================================== -->
+<div class="page" id="page-6">
+    <div class="running-header">
+        <span>AURA // Minor Project Report</span>
+        <span>Chapter 2: Literature Survey</span>
+    </div>
+
+    <h1 class="chapter-title">CHAPTER 2</h1>
+    <h2 class="chapter-subtitle">LITERATURE SURVEY & COMPARATIVE STUDY</h2>
+
+    <h3 class="section-title">2.1 Survey of Existing Commercial Streaming Architectures</h3>
+    <p>
+        Extensive literature and architectural surveys were conducted on leading industrial media streaming platforms to analyze their underlying technical strengths and systemic limitations:
+    </p>
+    <ul>
+        <li><strong>Spotify Web Player:</strong> Relies on encrypted Widevine DRM and chunked HLS/DASH streaming through dedicated server CDN nodes. While offering rich recommendations via machine-learning vector embeddings, its web client exhibits massive memory footprints (>350MB RAM) and requires active recurring subscription billing for offline caching.</li>
+        <li><strong>SoundCloud:</strong> Employs progressive MP3 audio streaming. However, it lacks predictive client-side cache persistence in standard web sessions; re-listening to the same song repeatedly re-downloads identical audio packets from origin servers.</li>
+        <li><strong>YouTube Music Web:</strong> Features an unparalleled audio catalog, but the official web client is bundled with extensive telemetry scripts, advertisement payloads, and heavy polymer component trees that degrade mobile scrolling performance on mid-tier hardware.</li>
+    </ul>
+
+    <h3 class="section-title">2.2 Comparative Architecture Matrix</h3>
+    <table class="report-table" style="font-size:8.5pt;">
+        <thead>
+            <tr>
+                <th>Feature / Parameter</th>
+                <th>Spotify Web</th>
+                <th>SoundCloud</th>
+                <th>YouTube Music</th>
+                <th style="background:#fef2f2; color:#990000;">AURA (Proposed)</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td><strong>Cloud Storage Overhead</strong></td>
+                <td>Extreme (Petabytes)</td>
+                <td>High (Multi-TB)</td>
+                <td>Massive (Google CDN)</td>
+                <td><strong style="color:#059669;">Near Zero (Client Cache)</strong></td>
+            </tr>
+            <tr>
+                <td><strong>Client Replay Bandwidth</strong></td>
+                <td>Streams each time</td>
+                <td>Streams each time</td>
+                <td>Streams each time</td>
+                <td><strong style="color:#059669;">0 Bytes (Cache Hit)</strong></td>
+            </tr>
+            <tr>
+                <td><strong>Recommendation Engine</strong></td>
+                <td>Heavy ML Matrix</td>
+                <td>Tag-based matching</td>
+                <td>Deep Neural Nets</td>
+                <td><strong>Exponential Recency Decay</strong></td>
+            </tr>
+            <tr>
+                <td><strong>Realtime Spectrum Visualizer</strong></td>
+                <td>None / Canvas off</td>
+                <td>Static waveform SVG</td>
+                <td>None</td>
+                <td><strong style="color:#059669;">60 FPS Canvas Spectrum</strong></td>
+            </tr>
+            <tr>
+                <td><strong>Frontend Framework Bloat</strong></td>
+                <td>High (React + Redux)</td>
+                <td>High (Angular/React)</td>
+                <td>High (Polymer/Lit)</td>
+                <td><strong style="color:#059669;">Zero (Vanilla ES2023)</strong></td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h3 class="section-title">2.3 Identified Research Gaps & Proposed Innovation</h3>
+    <p>
+        The comparative survey revealed that commercial players optimize for centralized proprietary control rather than edge device capabilities. <strong>AURA bridges this gap</strong> by utilizing the W3C <code>CacheStorage</code> API as an active edge tier, using lightweight mathematical heuristics for recommendations, and combining YouTube's stream infrastructure with native HTML5 audio execution.
+    </p>
+
+    <div class="running-footer">
+        <span>LNCT Bhopal | Minor Project</span>
+        <span>Page 6 of 20</span>
+    </div>
+</div>
+
+<!-- ==========================================
+     PAGE 7: CHAPTER 3: OBJECTIVES & SCOPE
+========================================== -->
+<div class="page" id="page-7">
+    <div class="running-header">
+        <span>AURA // Minor Project Report</span>
+        <span>Chapter 3: Objectives & Scope</span>
+    </div>
+
+    <h1 class="chapter-title">CHAPTER 3</h1>
+    <h2 class="chapter-subtitle">PROJECT OBJECTIVE & SCOPE</h2>
+
+    <h3 class="section-title">3.1 Primary & Secondary Objectives</h3>
+    <p>
+        The overarching objective of this minor project is to engineer an enterprise-grade music player combining dynamic external streaming APIs with client-side cache intelligence:
+    </p>
+    <ul>
+        <li><strong>Primary Objective 1 (Bandwidth Elimination):</strong> Implement a client-side audio cache using the Web <code>CacheStorage</code> interface with strict Least-Recently-Used (LRU-50) limits to enable 0ms local replay.</li>
+        <li><strong>Primary Objective 2 (Dynamic Dual-Persona Recommendation):</strong> Develop a multi-variable recommendation algorithm that provides Community-Scored recommendations to new visitors and personalized Taste-Vector recommendations to logged-in users.</li>
+        <li><strong>Secondary Objective 1 (Visual Computing):</strong> Construct an HTML5 Canvas spectrum visualizer rendering realistic bass, mid, and treble frequency curves at 60 FPS without GPU lag.</li>
+        <li><strong>Secondary Objective 2 (Mobile Viewport Optimization):</strong> Eliminate mobile browser anti-occlusion pauses, optimize touch scrubbing hitboxes, and integrate the native mobile lockscreen MediaSession API.</li>
+    </ul>
+
+    <h3 class="section-title">3.2 Methodological Framework</h3>
+    <p>
+        The project adopted the **Iterative Agile Prototyping Methodology**. Development progressed through rapid sprint cycles:
+    </p>
+    <ol>
+        <li><strong>Sprint 1:</strong> REST API wrapper setup using Python Flask and <code>ytmusicapi</code> for dynamic track queries.</li>
+        <li><strong>Sprint 2:</strong> Frontend SPA construction with modern Glassmorphic CSS and state-driven DOM rendering.</li>
+        <li><strong>Sprint 3:</strong> CacheStorage integration, LRU eviction queue, and background thread audio extraction.</li>
+        <li><strong>Sprint 4:</strong> Recommendation engine mathematical formulation and real-time telemetry logging.</li>
+        <li><strong>Sprint 5:</strong> Mobile browser debugging (solving 2-second occlusion pause and scrubber pointer capture).</li>
+    </ol>
+
+    <h3 class="section-title">3.3 Scope & Boundaries of the Minor Project</h3>
+    <p>
+        The minor project encompasses live global search, instant playback, lyrics display, playlist queueing, Google OAuth authentication, cloud favorites sync, and local MP3 file downloads. Scope boundaries exclude peer-to-peer audio mesh distribution and proprietary multi-user live rooms (scheduled for Major Project phase).
+    </p>
+
+    <div class="running-footer">
+        <span>LNCT Bhopal | Minor Project</span>
+        <span>Page 7 of 20</span>
+    </div>
+</div>
+
+<!-- ==========================================
+     PAGE 8: CHAPTER 4: SRS
+========================================== -->
+<div class="page" id="page-8">
+    <div class="running-header">
+        <span>AURA // Minor Project Report</span>
+        <span>Chapter 4: SRS Specification</span>
+    </div>
+
+    <h1 class="chapter-title">CHAPTER 4</h1>
+    <h2 class="chapter-subtitle">SOFTWARE REQUIREMENT SPECIFICATION (SRS)</h2>
+
+    <h3 class="section-title">4.1 Functional Requirements</h3>
+    <table class="report-table" style="font-size:8.5pt;">
+        <thead>
+            <tr>
+                <th style="width:18%;">ID</th>
+                <th style="width:27%;">Module</th>
+                <th>Functional Specification</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td><strong>FR-01: Auth</strong></td>
+                <td>User Authentication</td>
+                <td>System shall support 1-click Google OAuth 2.0 authentication and state persistence via Firebase Auth SDK.</td>
+            </tr>
+            <tr>
+                <td><strong>FR-02: Search</strong></td>
+                <td>Live Catalog Query</td>
+                <td>System shall perform real-time song searches with debounced auto-complete suggestions returning title, artist, album, and duration.</td>
+            </tr>
+            <tr>
+                <td><strong>FR-03: Playback</strong></td>
+                <td>Dual-Engine Playback</td>
+                <td>System shall play tracks via YouTube IFrame API or native HTML5 Audio element depending on local cache availability.</td>
+            </tr>
+            <tr>
+                <td><strong>FR-04: Cache</strong></td>
+                <td>CacheStorage Manager</td>
+                <td>System shall store audio binary Blobs on client device with strict LRU-50 FIFO eviction and queue predictive prefetching.</td>
+            </tr>
+            <tr>
+                <td><strong>FR-05: Algorithm</strong></td>
+                <td>Recommendation API</td>
+                <td>System shall calculate exponential decay scores to serve community hits to guests and personalized artist feeds to daily users.</td>
+            </tr>
+            <tr>
+                <td><strong>FR-06: Lyrics</strong></td>
+                <td>Synced Lyrics View</td>
+                <td>System shall parse time-coded lyric arrays and smoothly scroll the active vocal line in sync with audio currentTime.</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h3 class="section-title">4.2 Non-Functional Requirements (NFR)</h3>
+    <ul>
+        <li><strong>NFR-01 (Performance & Latency):</strong> First Contentful Paint (FCP) must be under 1.2s on broadband. Audio streaming initiation from YouTube CDN must begin within 500ms of user gesture; cached audio must start in &lt; 50ms.</li>
+        <li><strong>NFR-02 (Frame-Rate Stability):</strong> Canvas spectrum visualizer must maintain a stable 60 FPS on desktop and throttled 30 FPS on mobile without causing UI jank or dropped scroll frames.</li>
+        <li><strong>NFR-03 (Cross-Browser Compatibility):</strong> Web application must function seamlessly on Google Chrome (v110+), Mozilla Firefox (v115+), Apple Safari (v16+), Microsoft Edge, and Chrome Android.</li>
+        <li><strong>NFR-04 (Storage Constraints):</strong> Client-side storage must not exceed 250MB (controlled strictly by the 50-track LRU quota).</li>
+    </ul>
+
+    <div class="running-footer">
+        <span>LNCT Bhopal | Minor Project</span>
+        <span>Page 8 of 20</span>
+    </div>
+</div>
+
+<!-- ==========================================
+     PAGE 9: CHAPTER 5: SYSTEM DESIGN
+========================================== -->
+<div class="page" id="page-9">
+    <div class="running-header">
+        <span>AURA // Minor Project Report</span>
+        <span>Chapter 5: System Design</span>
+    </div>
+
+    <h1 class="chapter-title">CHAPTER 5</h1>
+    <h2 class="chapter-subtitle">DETAILED SYSTEM DESIGN & ARCHITECTURE</h2>
+
+    <h3 class="section-title">5.1 Multi-Tier System Architecture</h3>
+    <p>
+        AURA is constructed around a decoupling of the client presentation layer from the Python backend service, organized into four specialized architectural tiers:
+    </p>
+
+    <div class="diag-box" style="font-size:8.5pt;">
+        <div style="background:#e0f2fe; border:1pt solid #0284c7; padding:3pt; margin-bottom:2pt; font-weight:bold; text-align:center;">
+            TIER 1: PRESENTATION TIER (Vanilla ES2023 SPA) — Glassmorphism UI, DOM Engine, Canvas Visualizer
+        </div>
+        <div style="text-align:center; color:#0284c7; font-weight:bold;">▲ REST JSON APIs / Blob Streams | ▼ Telemetry Payloads</div>
+        <div style="background:#fef3c7; border:1pt solid #d97706; padding:3pt; margin-bottom:2pt; font-weight:bold; text-align:center;">
+            TIER 2: REST MICROSERVICE TIER (Python Flask / Gunicorn) — Endpoints, TTLCache, Concurrency Pool
+        </div>
+        <div style="text-align:center; color:#d97706; font-weight:bold;">▲ ThreadPoolExecutor Jobs | ▼ Data Serialization</div>
+        <div style="background:#f3e8ff; border:1pt solid #9333ea; padding:3pt; margin-bottom:2pt; font-weight:bold; text-align:center;">
+            TIER 3: PERSISTENCE & ANALYTICS TIER — user_metadata.json (Telemetry), Local Cache, Cloud Firestore
+        </div>
+        <div style="text-align:center; color:#9333ea; font-weight:bold;">▲ External Upstream Ingestion</div>
+        <div style="background:#dcfce7; border:1pt solid #16a34a; padding:3pt; font-weight:bold; text-align:center;">
+            TIER 4: EXTERNAL CLOUD SERVICES — YouTube Music Catalog API, Google OAuth 2.0, YouTube CDN
+        </div>
+    </div>
+
+    <h3 class="section-title">5.2 Module Interaction Workflow</h3>
+    <p>
+        The module interaction pipeline follows a strictly non-blocking asynchronous protocol:
+    </p>
+    <ol style="font-size:9.5pt;">
+        <li><strong>Client Boot:</strong> Browser queries <code>/api/trending</code> and <code>/api/recommendations</code> simultaneously with the client's cached artist profile.</li>
+        <li><strong>Track Selection:</strong> User taps a track. The client checks <code>BrowserCache.getAudioBlobUrl(videoId)</code>. If found, native audio starts in 0ms. If absent, the YouTube IFrame player streams immediately.</li>
+        <li><strong>Asynchronous Telemetry & Caching:</strong> Client emits a lightweight background beacon to <code>/api/metadata/log</code> and signals <code>/api/cache/trigger/&lt;videoId&gt;</code> to prepare server-side MP3 conversion for future download requests.</li>
+    </ol>
+
+    <h3 class="section-title">5.3 Communication Protocols</h3>
+    <p>
+        All communication between Tier 1 and Tier 2 operates over HTTP/2 with strict CORS isolation. Endpoints return normalized JSON structures conforming to predictable schemas with HTTP response codes (200 OK, 400 Bad Request, 404 Not Found, 502 Upstream Error).
+    </p>
+
+    <div class="running-footer">
+        <span>LNCT Bhopal | Minor Project</span>
+        <span>Page 9 of 20</span>
+    </div>
+</div>
+
+<!-- ==========================================
+     PAGE 10: CHAPTER 5 (B): ERD & DFD
+========================================== -->
+<div class="page" id="page-10">
+    <div class="running-header">
+        <span>AURA // Minor Project Report</span>
+        <span>Chapter 5: ERD & DFD</span>
+    </div>
+
+    <h1 class="chapter-title">CHAPTER 5 (CONT.)</h1>
+    <h2 class="chapter-subtitle">DETAILED DESIGN: ERD & DATA FLOW DIAGRAMS</h2>
+
+    <h3 class="section-title">5.4 Entity-Relationship Diagram (ERD)</h3>
+    <p>
+        The conceptual data model captures user identities, interaction events, track metadata, and cache records:
+    </p>
+
+    <div class="diag-box" style="font-size:8pt; line-height:1.25;">
+        <table style="width:100%; border-collapse:collapse;">
+            <tr>
+                <td style="width:30%; vertical-align:top; border:1pt solid #0284c7; padding:4pt; background:#f0f9ff;">
+                    <strong style="color:#0284c7;">USER ENTITY</strong><br>
+                    • <u>userId (PK)</u>: VARCHAR<br>
+                    • userName: VARCHAR<br>
+                    • email: VARCHAR<br>
+                    • photoURL: TEXT<br>
+                    • createdAt: TIMESTAMP
+                </td>
+                <td style="width:5%; text-align:center; font-size:14pt; color:#666;">⇄</td>
+                <td style="width:30%; vertical-align:top; border:1pt solid #d97706; padding:4pt; background:#fffbeb;">
+                    <strong style="color:#d97706;">EVENT_TELEMETRY</strong><br>
+                    • <u>eventId (PK)</u>: INT AUTO<br>
+                    • <em>userId (FK)</em>: VARCHAR<br>
+                    • <em>videoId (FK)</em>: VARCHAR<br>
+                    • action: ENUM('play','dl')<br>
+                    • liked: BOOLEAN<br>
+                    • timestamp: BIGINT
+                </td>
+                <td style="width:5%; text-align:center; font-size:14pt; color:#666;">⇄</td>
+                <td style="width:30%; vertical-align:top; border:1pt solid #16a34a; padding:4pt; background:#f0fdf4;">
+                    <strong style="color:#16a34a;">TRACK_METADATA</strong><br>
+                    • <u>videoId (PK)</u>: VARCHAR<br>
+                    • title: VARCHAR<br>
+                    • artist: VARCHAR<br>
+                    • album: VARCHAR<br>
+                    • duration: INT<br>
+                    • cover: TEXT
+                </td>
+            </tr>
+        </table>
+    </div>
+
+    <h3 class="section-title">5.5 Data Flow Diagram (DFD) - Level 0: Context Diagram</h3>
+    <div class="diag-box" style="text-align:center; padding:5pt; font-size:8.5pt;">
+        <span style="border:1pt solid #333; padding:2pt 6pt; background:#f3f4f6;">User (Browser Client)</span>
+        <span style="color:#0284c7; font-weight:bold;">──[ Search Query / Play Event ]──▶</span>
+        <span style="border:2pt solid #990000; border-radius:50%; padding:6pt 8pt; background:#fff; font-weight:bold;">0.0 AURA System</span>
+        <span style="color:#16a34a; font-weight:bold;">──[ Stream / Cache / Recommendations ]──▶</span>
+        <span style="border:1pt solid #333; padding:2pt 6pt; background:#f3f4f6;">User Device</span>
+    </div>
+
+    <h3 class="section-title">5.6 Data Flow Diagram (DFD) - Level 1: Core Process Pipeline</h3>
+    <table class="report-table" style="font-size:8.5pt;">
+        <thead>
+            <tr>
+                <th style="width:15%;">Process</th>
+                <th style="width:25%;">Input Data</th>
+                <th style="width:30%;">Transformation / Operation</th>
+                <th style="width:30%;">Output Store</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td><strong>1.0 Search</strong></td>
+                <td>Raw search string</td>
+                <td>Queries YouTube Music API, formats metadata & durations</td>
+                <td>Search Results View (SPA State)</td>
+            </tr>
+            <tr>
+                <td><strong>2.0 Caching</strong></td>
+                <td>Audio stream packets</td>
+                <td>Pipes binary chunks into CacheStorage with LRU update</td>
+                <td>Client <code>CacheStorage</code> (50 max)</td>
+            </tr>
+            <tr>
+                <td><strong>3.0 Logging</strong></td>
+                <td>Play / Download event</td>
+                <td>Serializes event with timestamp & user UID</td>
+                <td><code>user_metadata.json</code> (Append-only)</td>
+            </tr>
+            <tr>
+                <td><strong>4.0 Scoring</strong></td>
+                <td>Historical event logs</td>
+                <td>Applies exponential decay & user artist matching</td>
+                <td>Recommendation JSON Response</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <div class="running-footer">
+        <span>LNCT Bhopal | Minor Project</span>
+        <span>Page 10 of 20</span>
+    </div>
+</div>
+
+<!-- ==========================================
+     PAGE 11: CHAPTER 6: ENVIRONMENT
+========================================== -->
+<div class="page" id="page-11">
+    <div class="running-header">
+        <span>AURA // Minor Project Report</span>
+        <span>Chapter 6: Hardware & Software</span>
+    </div>
+
+    <h1 class="chapter-title">CHAPTER 6</h1>
+    <h2 class="chapter-subtitle">HARDWARE & SOFTWARE ENVIRONMENT</h2>
+
+    <h3 class="section-title">6.1 Hardware Platform Specifications</h3>
+    <p>
+        The development, benchmarking, and execution of AURA were tested across both workstation and client deployment tiers:
+    </p>
+    <table class="report-table" style="font-size:8.5pt;">
+        <thead>
+            <tr>
+                <th style="width:30%;">Environment</th>
+                <th style="width:35%;">Development Machine</th>
+                <th style="width:35%;">Target Client Device (Minimum)</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td><strong>Processor (CPU)</strong></td>
+                <td>Intel Core i5 / AMD Ryzen 5 (6 Cores, 3.2GHz+)</td>
+                <td>ARM Cortex-A53 Quad Core 1.4GHz or x86</td>
+            </tr>
+            <tr>
+                <td><strong>System RAM</strong></td>
+                <td>16 GB DDR4 RAM</td>
+                <td>2 GB RAM (Mobile) / 4 GB (Desktop)</td>
+            </tr>
+            <tr>
+                <td><strong>Graphics (GPU)</strong></td>
+                <td>Integrated Intel UHD / Iris Xe Graphics</td>
+                <td>Standard WebGL-compatible mobile GPU</td>
+            </tr>
+            <tr>
+                <td><strong>Storage Disk</strong></td>
+                <td>512 GB NVMe SSD</td>
+                <td>250 MB free disk space for local Cache</td>
+            </tr>
+            <tr>
+                <td><strong>Network Interface</strong></td>
+                <td>Gigabit Wi-Fi 6 (802.11ax) / Ethernet</td>
+                <td>Standard 4G LTE or broadband (min 1 Mbps)</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h3 class="section-title">6.2 Software Platform & Technology Stack Matrix</h3>
+    <table class="report-table" style="font-size:8.5pt;">
+        <thead>
+            <tr>
+                <th style="width:25%;">Component Layer</th>
+                <th style="width:35%;">Technology Selected</th>
+                <th style="width:40%;">Role in System</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td><strong>Backend Runtime</strong></td>
+                <td>Python 3.10 / 3.11 / 3.14</td>
+                <td>Server microservice execution environment</td>
+            </tr>
+            <tr>
+                <td><strong>Web Framework</strong></td>
+                <td>Flask 3.0.x & Flask-CORS</td>
+                <td>Lightweight routing, CORS control, HTTP request dispatcher</td>
+            </tr>
+            <tr>
+                <td><strong>Production WSGI</strong></td>
+                <td>Gunicorn 21.2.0</td>
+                <td>Multi-worker thread-pooling deployment engine</td>
+            </tr>
+            <tr>
+                <td><strong>Audio Pipeline</strong></td>
+                <td><code>yt-dlp</code> + FFmpeg</td>
+                <td>Server-side audio extraction for downloads and caching</td>
+            </tr>
+            <tr>
+                <td><strong>Frontend Core</strong></td>
+                <td>HTML5, CSS3, Vanilla ES2023 JavaScript</td>
+                <td>Zero-dependency Single Page Application (SPA)</td>
+            </tr>
+            <tr>
+                <td><strong>Visuals & Audio</strong></td>
+                <td>HTML5 Canvas 2D, Web Audio API</td>
+                <td>60 FPS real-time audio spectrum analyzer</td>
+            </tr>
+            <tr>
+                <td><strong>Cloud Persistence</strong></td>
+                <td>Firebase Auth & Cloud Firestore</td>
+                <td>Google OAuth 2.0 and cloud user history syncing</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <div class="running-footer">
+        <span>LNCT Bhopal | Minor Project</span>
+        <span>Page 11 of 20</span>
+    </div>
+</div>
+
+<!-- ==========================================
+     PAGE 12: CHAPTER 7: SNAPSHOTS (DESKTOP)
+========================================== -->
+<div class="page" id="page-12">
+    <div class="running-header">
+        <span>AURA // Minor Project Report</span>
+        <span>Chapter 7: Snapshots (Desktop)</span>
+    </div>
+
+    <h1 class="chapter-title">CHAPTER 7</h1>
+    <h2 class="chapter-subtitle">SYSTEM SNAPSHOTS: DESKTOP EXPERIENCE</h2>
+
+    <h3 class="section-title">7.1 Full Desktop Dashboard Overview</h3>
+    <p>
+        The desktop interface adopts a dark Glassmorphic theme featuring high-contrast typography, glowing neon accent gradients, and dynamic blurred overlays.
+    </p>
+
+    <div class="figure-container">
+        <img class="figure-img" src="{{IMG_DESKTOP_HOME}}" alt="Desktop Dashboard Screenshot" style="max-height:85mm;">
+        <p class="figure-caption">Figure 7.1: AURA Full Desktop Dashboard featuring Hero Spotlight Banner, 60 FPS Canvas Spectrum Visualizer, Quick Jump Recommendations, and Trending Table.</p>
+    </div>
+
+    <h3 class="section-title">7.2 Functional Walkthrough of Desktop Dashboard</h3>
+    <ul>
+        <li><strong>Spotlight Hero Banner:</strong> Showcases today's featured track with dynamic album art backdrop glow, title, artist metadata, and 1-click play and like action buttons.</li>
+        <li><strong>Real-Time Spectrum Visualizer:</strong> An integrated Canvas component that vibrates dynamically with simulated audio frequency oscillations in real time.</li>
+        <li><strong>Jump Back In Grid:</strong> Six responsive cards displaying the user's top recommended songs computed by the recommendation algorithm.</li>
+        <li><strong>Trending Table:</strong> Displays top streamed global hits with ranking indices, title, artist, duration, and interactive heart/download buttons.</li>
+    </ul>
+
+    <div class="running-footer">
+        <span>LNCT Bhopal | Minor Project</span>
+        <span>Page 12 of 20</span>
+    </div>
+</div>
+
+<!-- ==========================================
+     PAGE 13: CHAPTER 7 (B): SNAPSHOTS (PLAYER DOCK & LYRICS)
+========================================== -->
+<div class="page" id="page-13">
+    <div class="running-header">
+        <span>AURA // Minor Project Report</span>
+        <span>Chapter 7: Snapshots (Player & Lyrics)</span>
+    </div>
+
+    <h1 class="chapter-title">CHAPTER 7 (CONT.)</h1>
+    <h2 class="chapter-subtitle">SYSTEM SNAPSHOTS: PLAYER DOCK & LYRICS ENGINE</h2>
+
+    <h3 class="section-title">7.3 Floating Glassmorphic Master Player Dock</h3>
+    <p>
+        The player dock is anchored to the bottom of the viewport with frosted glass translucency, providing uninterrupted transport controls regardless of active tab navigation.
+    </p>
+
+    <div class="figure-container">
+        <img class="figure-img" src="{{IMG_PLAYER_DOCK}}" alt="Player Dock Screenshot" style="max-height:35mm; width:98%;">
+        <p class="figure-caption">Figure 7.2: Floating Glass Player Dock with Scrubber Seeking, Current Timestamp (0:00), Total Duration (4:51), Master Play/Pause Toggle, Shuffle, Repeat, Volume Slider, and Download Button.</p>
+    </div>
+
+    <h3 class="section-title">7.4 Real-Time Timestamped Synced Lyrics Modal</h3>
+    <p>
+        Clicking the microphone icon opens the full-screen lyrics visualizer. The engine highlights and centers vocal lines in sub-second synchrony with the audio track.
+    </p>
+
+    <div class="figure-container">
+        <img class="figure-img" src="{{IMG_CHARTS_VIEW}}" alt="Charts and Lyrics Explorer Screenshot" style="max-height:65mm;">
+        <p class="figure-caption">Figure 7.3: Synchronized Lyrics Modal & Global Charts View showing dynamic background mood lighting and timestamped vocal lines.</p>
+    </div>
+
+    <div class="running-footer">
+        <span>LNCT Bhopal | Minor Project</span>
+        <span>Page 13 of 20</span>
+    </div>
+</div>
+
+<!-- ==========================================
+     PAGE 14: CHAPTER 7 (C): SNAPSHOTS (MOBILE)
+========================================== -->
+<div class="page" id="page-14">
+    <div class="running-header">
+        <span>AURA // Minor Project Report</span>
+        <span>Chapter 7: Snapshots (Mobile)</span>
+    </div>
+
+    <h1 class="chapter-title">CHAPTER 7 (CONT.)</h1>
+    <h2 class="chapter-subtitle">SYSTEM SNAPSHOTS: RESPONSIVE MOBILE EXPERIENCE</h2>
+
+    <h3 class="section-title">7.5 Mobile Viewport Adaptation & Momentum Scrolling</h3>
+    <p>
+        On mobile viewports (&lt; 768px), AURA collapses desktop sidebars into a fluid drawer and eliminates heavy backdrop shaders to achieve 60 FPS native touch scrolling.
+    </p>
+
+    <div style="display:flex; justify-content:space-between; align-items:flex-start; margin: 2mm 0 3mm 0;">
+        <div style="width:32%; text-align:center;">
+            <img class="figure-img" src="{{IMG_MOBILE_HOME}}" alt="Mobile Home" style="max-height:85mm; width:100%;">
+            <p class="figure-caption">Figure 7.4: Mobile Hero Banner & Navigation</p>
+        </div>
+        <div style="width:32%; text-align:center;">
+            <img class="figure-img" src="{{IMG_MOBILE_SCRUB}}" alt="Mobile Scrubber" style="max-height:85mm; width:100%;">
+            <p class="figure-caption">Figure 7.5: Mobile Touch Scrubber</p>
+        </div>
+        <div style="width:32%; text-align:center;">
+            <img class="figure-img" src="{{IMG_MOBILE_VIEW}}" alt="Mobile Responsive" style="max-height:85mm; width:100%;">
+            <p class="figure-caption">Figure 7.6: Mobile Feed View</p>
+        </div>
+    </div>
+
+    <h3 class="section-title">7.6 Ergonomic Mobile Touch Controls</h3>
+    <p>
+        The mobile scrubber is positioned along the top edge of the floating player dock with a 32px expanded hit target, allowing effortless thumb seeking while walking or commuting.
+    </p>
+
+    <div class="running-footer">
+        <span>LNCT Bhopal | Minor Project</span>
+        <span>Page 14 of 20</span>
+    </div>
+</div>
+
+<!-- ==========================================
+     PAGE 15: CHAPTER 8: RECOMMENDATION ALGORITHM
+========================================== -->
+<div class="page" id="page-15">
+    <div class="running-header">
+        <span>AURA // Minor Project Report</span>
+        <span>Chapter 8: Recommendation Algorithm</span>
+    </div>
+
+    <h1 class="chapter-title">CHAPTER 8</h1>
+    <h2 class="chapter-subtitle">KEY ALGORITHMS: HYBRID RECOMMENDATION ENGINE</h2>
+
+    <h3 class="section-title">8.1 Mathematical Formulation of Adaptive Recommendations</h3>
+    <p>
+        The recommendation engine is designed to eliminate cold-start emptiness while simultaneously offering deep personalization for registered users. It executes in two mathematical phases:
+    </p>
+
+    <h4 class="subsection-title">Phase 1: Community Affinity Scoring with Exponential Recency Decay</h4>
+    <p>
+        For every track $T_i$ recorded in <code>user_metadata.json</code> across all user interactions, an affinity score is computed. To prevent older viral songs from permanently dominating recommendations, an **exponential time decay penalty** is applied:
+    </p>
+    <div class="formula-box">
+        Score(T_i) = &sum; [ W(e) &times; exp(-&lambda; &times; &Delta;t_e) ]
+    </div>
+    <p>
+        Where:
+    </p>
+    <ul>
+        <li>$W(e)$ is the interaction weight: $\text{Download} = 3.0$ (strongest intent), $\text{Like} = 2.5$, and $\text{Play} = 1.0$.</li>
+        <li>$\Delta t_e = (\text{CurrentTime} - \text{EventTimestamp}) / 86400$ represents the elapsed age in days.</li>
+        <li>$\lambda = 0.10$ is the decay constant, ensuring a half-life where interaction value decreases smoothly over time.</li>
+    </ul>
+
+    <h4 class="subsection-title">Phase 2: User Taste Vector Profiling & Discovery Hybridization</h4>
+    <p>
+        For signed-up users, the system calculates a personalized Taste Vector $V_u = \{(\text{Artist}_k, \text{Score}_k)\}$ from their personal play history. The *Jump back in* section is divided into:
+    </p>
+    <ul>
+        <li><strong>Slot 1–3 (Quick Resumption):</strong> The user's highest scored replayed songs for instant 1-click continuation.</li>
+        <li><strong>Slot 4–6 (Fresh Discovery):</strong> Songs produced by the user's top favorite artists that the user **has not played yet**, fetched dynamically from YouTube Music catalog queries.</li>
+        <li><strong>Trending Feed (Artist-Affinity Bonus):</strong> Candidates in the global trending pool receive an **Affinity Bonus (+50.0)** if they match any artist in the user's top profile, tailoring the global feed to their taste.</li>
+    </ul>
+
+    <div class="running-footer">
+        <span>LNCT Bhopal | Minor Project</span>
+        <span>Page 15 of 20</span>
+    </div>
+</div>
+
+<!-- ==========================================
+     PAGE 16: CHAPTER 8 (B): CACHING ENGINE
+========================================== -->
+<div class="page" id="page-16">
+    <div class="running-header">
+        <span>AURA // Minor Project Report</span>
+        <span>Chapter 8: Caching Engine</span>
+    </div>
+
+    <h1 class="chapter-title">CHAPTER 8 (CONT.)</h1>
+    <h2 class="chapter-subtitle">KEY ALGORITHMS: ZERO-CLOUD-COST CACHING ENGINE</h2>
+
+    <h3 class="section-title">8.2 Client-Side Browser CacheStorage Architecture</h3>
+    <p>
+        Rather than paying for multi-terabyte cloud storage buckets, AURA turns the user's local web browser into an intelligent audio edge node using the W3C <code>CacheStorage</code> interface.
+    </p>
+
+    <div class="algo-box">
+        <strong>Algorithm: LRU-50 Audio Cache Insertion & Eviction</strong><br>
+        1: <strong>procedure</strong> PUT_AUDIO_CACHE(videoId, trackInfo)<br>
+        2: &nbsp;&nbsp;&nbsp;&nbsp;cache &larr; openCache("aura-audio-cache-v1")<br>
+        3: &nbsp;&nbsp;&nbsp;&nbsp;lruList &larr; loadStoredLRU()<br>
+        4: &nbsp;&nbsp;&nbsp;&nbsp;audioBlob &larr; fetchStream("/api/audio/" + videoId + ".mp3")<br>
+        5: &nbsp;&nbsp;&nbsp;&nbsp;cache.put(Request("/api/audio/" + videoId), audioBlob)<br>
+        6: &nbsp;&nbsp;&nbsp;&nbsp;lruList &larr; filter(x &ne; videoId)<br>
+        7: &nbsp;&nbsp;&nbsp;&nbsp;lruList.unshift({ videoId, timestamp: now() })<br>
+        8: &nbsp;&nbsp;&nbsp;&nbsp;<strong>while</strong> length(lruList) &gt; 50 <strong>do</strong><br>
+        9: &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;oldestTrack &larr; lruList.pop()<br>
+        10: &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;cache.delete(Request("/api/audio/" + oldestTrack.videoId))<br>
+        11: &nbsp;&nbsp;&nbsp;&nbsp;<strong>end while</strong><br>
+        12: &nbsp;&nbsp;&nbsp;&nbsp;saveStoredLRU(lruList)<br>
+        13: <strong>end procedure</strong>
+    </div>
+
+    <h3 class="section-title">8.3 Smart Predictive Queue Prefetching</h3>
+    <p>
+        When track $N$ is actively playing, the client calculates if playback has progressed stably past 25 seconds. At this juncture, the background engine automatically triggers prefetching of track $N+1$ from the upcoming queue:
+    </p>
+    <div class="formula-box">
+        Trigger = (PlayerIsPlaying == True) &and; (TrackElapsed &ge; 25s) &and; (Track_{N+1} &notin; Cache)
+    </div>
+    <p>
+        By the time the listener finishes track $N$, track $N+1$ is already resident in device memory, providing **seamless 0ms gapless track transitions**.
+    </p>
+
+    <div class="running-footer">
+        <span>LNCT Bhopal | Minor Project</span>
+        <span>Page 16 of 20</span>
+    </div>
+</div>
+
+<!-- ==========================================
+     PAGE 17: CHAPTER 8 (C): CHALLENGES OVERCOME
+========================================== -->
+<div class="page" id="page-17">
+    <div class="running-header">
+        <span>AURA // Minor Project Report</span>
+        <span>Chapter 8: Engineering Challenges</span>
+    </div>
+
+    <h1 class="chapter-title">CHAPTER 8 (CONT.)</h1>
+    <h2 class="chapter-subtitle">CRITICAL ENGINEERING CHALLENGES & SOLUTIONS</h2>
+
+    <h3 class="section-title">8.4 Challenge 1: The 2-Second Mobile Chrome Audio Pause Bug</h3>
+    <p>
+        <strong>The Problem:</strong> When deployed and tested on mobile smartphones, songs played for exactly 2 seconds and then permanently froze in a paused state. Intriguingly, enabling "Desktop Mode" on the mobile browser completely solved the problem!
+    </p>
+    <p>
+        <strong>Root Cause Analysis:</strong> Mobile Chrome possesses an aggressive battery-saving occlusion engine. In our CSS, <code>#ytAudioPlayer</code> was styled with <code>opacity: 0.001</code> to hide the video and show album art. Mobile Chrome detects any iframe with opacity &lt; 0.1 as invisible/occluded and fires an involuntary <code>pauseVideo()</code> command after 2 seconds. Desktop mode bypassed this mobile-only heuristic.
+    </p>
+    <p>
+        <strong>The Solution:</strong> We restructured the DOM styling: <code>opacity</code> was raised to <code>0.85</code>, placed behind frosted visualizer shields with <code>pointer-events: none</code>, and inactive tabs were fixed in viewport coordinates rather than shoved to <code>-99999px</code>. Involuntary pause recovery logic was also added to <code>onStateChange</code>.
+    </p>
+
+    <h3 class="section-title">8.5 Challenge 2: Scrubber Seeking Desynchronization & Double-Seek Glitch</h3>
+    <p>
+        <strong>The Problem:</strong> Touching or clicking the scrubber bar frequently caused the playback position to freeze at <code>0:00</code>, desynchronizing the play/pause button state.
+    </p>
+    <p>
+        <strong>Root Cause:</strong> Two concurrent bugs were identified: (1) The application state had <code>currentSource = "cached"</code> while YouTube was the actual stream, causing the ticker to read <code>nativeAudio.currentTime</code> (stuck at 0.00). (2) Touching the scrubber fired both <code>pointerup</code> and a synthetic <code>click</code> within 10ms, triggering rapid duplicate <code>seekTo()</code> calls that crashed YouTube's buffering pipeline.
+    </p>
+    <p>
+        <strong>The Solution:</strong> We decoupled <code>currentSource</code> strictly between cached Blobs and YouTube streams, mapped dragging to <code>window</code>-level pointer tracking, and implemented a 300ms debounce guard preventing synthetic click collisions.
+    </p>
+
+    <h3 class="section-title">8.6 Challenge 3: Asynchronous Mobile User-Gesture Token Expiry</h3>
+    <p>
+        <strong>The Solution:</strong> Mobile browsers reject un-gestured audio playback. We eliminated blocking server-side MP3 conversion waits during song clicks, launching YouTube IFrame playback immediately within the synchronous touch gesture tick.
+    </p>
+
+    <div class="running-footer">
+        <span>LNCT Bhopal | Minor Project</span>
+        <span>Page 17 of 20</span>
+    </div>
+</div>
+
+<!-- ==========================================
+     PAGE 18: CHAPTER 9: LIMITATIONS
+========================================== -->
+<div class="page" id="page-18">
+    <div class="running-header">
+        <span>AURA // Minor Project Report</span>
+        <span>Chapter 9: Limitations</span>
+    </div>
+
+    <h1 class="chapter-title">CHAPTER 9</h1>
+    <h2 class="chapter-subtitle">PROJECT LIMITATIONS & CHOKEPOINTS</h2>
+
+    <h3 class="section-title">9.1 Upstream External Catalog & Rate Constraints</h3>
+    <p>
+        AURA utilizes <code>ytmusicapi</code> for live catalog queries. While this provides access to millions of songs without proprietary database overhead, it introduces dependencies on YouTube Music's upstream availability. High-frequency automated scraping from single IP addresses on cloud servers (e.g., Render free tier) can occasionally face rate-limiting or HTTP 429 warnings during peak traffic bursts.
+    </p>
+
+    <h3 class="section-title">9.2 Client Storage Quota Restrictions on iOS Safari</h3>
+    <p>
+        While modern desktop operating systems and Android Chrome allocate multiple gigabytes of storage to the <code>CacheStorage</code> API, Apple WebKit (iOS Safari) enforces stringent domain-level storage ceilings (often 50MB–100MB) and evicts unvisited domain caches after 7 days of inactivity. This requires our LRU quota algorithm to maintain compact 50-track bounds.
+    </p>
+
+    <h3 class="section-title">9.3 Single-Node File Lock Concurrency</h3>
+    <p>
+        User telemetry events are currently serialized into <code>user_metadata.json</code> using Python's in-memory <code>threading.Lock</code>. While ultra-fast for minor project workloads up to thousands of requests, a multi-server horizontal cluster would require transitioning this file lock to a distributed Redis cache or PostgreSQL database.
+    </p>
+
+    <h3 class="section-title">9.4 DRM and Content Ingestion Boundaries</h3>
+    <p>
+        Certain commercial music tracks tagged with strict publisher embedding restrictions (error code 150/101) prohibit external iframe playback. Although AURA features an automated search fallback that re-queries audio-only streams, a small fraction of restricted releases require alternative track fallback matching.
+    </p>
+
+    <div class="running-footer">
+        <span>LNCT Bhopal | Minor Project</span>
+        <span>Page 18 of 20</span>
+    </div>
+</div>
+
+<!-- ==========================================
+     PAGE 19: CHAPTER 9 (B): FUTURE SCOPE
+========================================== -->
+<div class="page" id="page-19">
+    <div class="running-header">
+        <span>AURA // Minor Project Report</span>
+        <span>Chapter 9: Future Scope</span>
+    </div>
+
+    <h1 class="chapter-title">CHAPTER 9 (CONT.)</h1>
+    <h2 class="chapter-subtitle">FUTURE SCOPE & UPCOMING ADVANCED FEATURES</h2>
+
+    <h3 class="section-title">9.5 Real-Time Collaborative "Party Rooms" (WebSockets)</h3>
+    <p>
+        A planned major enhancement is the implementation of synchronized group listening rooms using <strong>WebSockets and WebRTC</strong>. Users will be able to share a room link with friends; the room host controls play, pause, and seeking, and all connected participants' local audio engines seek in sub-50ms synchrony.
+    </p>
+
+    <h3 class="section-title">9.6 AI-Powered Facial Emotion & Mood Playlist Generator</h3>
+    <p>
+        Integrating a client-side computer vision model (TensorFlow.js or MediaPipe) to detect the listener's facial expression via webcam (happy, focused, stressed, calm) and automatically generate an algorithmic playlist tailored to their psychological state.
+    </p>
+
+    <h3 class="section-title">9.7 Lossless High-Fidelity Audio Codecs (FLAC / Opus 256kbps)</h3>
+    <p>
+        Enhancing the audio pipeline with WebAssembly (Wasm) decoders to support audiophile-grade lossless FLAC and Opus audio streaming with dynamic bitrate scaling based on active network bandwidth.
+    </p>
+
+    <h3 class="section-title">9.8 Artist Analytics & Verification Portal</h3>
+    <p>
+        Building a dedicated artist dashboard allowing creators to claim artist profiles, monitor listening metrics, analyze demographic listener heatmaps, and directly upload exclusive single releases.
+    </p>
+
+    <h3 class="section-title">9.9 Progressive Web App (PWA) Offline Service Worker</h3>
+    <p>
+        Packaging AURA as an installable desktop and mobile Progressive Web App with standalone window manifests, background synchronization, and full offline UI rendering via Service Worker cache intercepts.
+    </p>
+
+    <div class="running-footer">
+        <span>LNCT Bhopal | Minor Project</span>
+        <span>Page 19 of 20</span>
+    </div>
+</div>
+
+<!-- ==========================================
+     PAGE 20: CHAPTER 10: CONCLUSION & REFERENCES
+========================================== -->
+<div class="page" id="page-20">
+    <div class="running-header">
+        <span>AURA // Minor Project Report</span>
+        <span>Chapter 10: Conclusion</span>
+    </div>
+
+    <h1 class="chapter-title">CHAPTER 10</h1>
+    <h2 class="chapter-subtitle">CONCLUSION & BIBLIOGRAPHY REFERENCES</h2>
+
+    <h3 class="section-title">10.1 Concluding Remarks</h3>
+    <p>
+        The development of <strong>AURA</strong> successfully demonstrates that modern web standards (HTML5 Canvas, CacheStorage API, Vanilla ES2023 JS, and lightweight Python microservices) can deliver an elite, responsive music streaming platform without multi-million dollar cloud infrastructure budgets.
+    </p>
+    <p>
+        By addressing the fundamental bottlenecks of cloud storage expenses, generic recommendations, and mobile browser power-saving pauses, AURA delivers 0ms replayed audio, mathematically sound personalization, and fluid 60 FPS graphics across desktop and mobile devices.
+    </p>
+
+    <h3 class="section-title">10.2 Academic & Technical References</h3>
+    <ol style="font-size:8.5pt; line-height:1.35; margin-left:6mm;">
+        <li><strong>World Wide Web Consortium (W3C):</strong> "Web Audio API Specification - W3C Recommendation", Available: <span style="color:#0284c7;">https://www.w3.org/TR/webaudio/</span></li>
+        <li><strong>Mozilla Developer Network (MDN):</strong> "CacheStorage API & Service Worker Caching Strategies", Available: <span style="color:#0284c7;">https://developer.mozilla.org/en-US/docs/Web/API/CacheStorage</span></li>
+        <li><strong>W3C Media Working Group:</strong> "Media Session Standard - Native Lockscreen & Notification Controls", Available: <span style="color:#0284c7;">https://w3c.github.io/mediasession/</span></li>
+        <li><strong>Ricci, F., Rokach, L., & Shapira, B. (2015):</strong> "Recommender Systems Handbook: Mathematical Decay & Collaborative Filtering", Springer, Boston, MA.</li>
+        <li><strong>Grinberg, M. (2018):</strong> "Flask Web Development: Developing Web Applications with Python", 2nd Edition, O'Reilly Media.</li>
+        <li><strong>YouTube IFrame Player API Documentation:</strong> "Embedded Player Parameters & Javascript Reference", Google Developers, Available: <span style="color:#0284c7;">https://developers.google.com/youtube/iframe_api_reference</span></li>
+        <li><strong>ytmusicapi Documentation:</strong> "Unofficial API for YouTube Music", Available: <span style="color:#0284c7;">https://ytmusicapi.readthedocs.io/</span></li>
+        <li><strong>Fielding, R. T. (2000):</strong> "Architectural Styles and the Design of Network-based Software Architectures (REST)", Doctoral dissertation, University of California, Irvine.</li>
+    </ol>
+
+    <div style="margin-top:4mm; padding:3pt; border-top:1pt solid #ccc; text-align:center; font-size:8pt; color:#666;">
+        Report submitted for Minor Project Evaluation | Department of Artificial Intelligence & Data Science | LNCT Bhopal
+    </div>
+
+    <div class="running-footer">
+        <span>LNCT Bhopal | Minor Project</span>
+        <span>Page 20 of 20</span>
+    </div>
+</div>
+
+</div>
+</body>
+</html>
