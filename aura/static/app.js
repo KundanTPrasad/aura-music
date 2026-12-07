@@ -248,6 +248,11 @@ async function loadRecommendations() {
     const data = await api(`/api/recommendations?${q.toString()}`);
     if (data && data.ok) {
       state.recommendations = data;
+      if (!state.tracks.length && Array.isArray(data.trending) && data.trending.length) {
+        state.tracks = data.trending;
+        if (!state.queue.length) state.queue = [...state.tracks];
+        if (!state.current && state.tracks[0]) updateHero(state.tracks[0], false);
+      }
       renderJump();
       renderTracks();
     }
@@ -489,6 +494,7 @@ let pendingTrack = null;
 let loadedId = null; // videoId currently loaded in the iframe
 let lastPlayTime = 0;
 let playerIsPlaying = false;
+let pauseRecovering = false;
 
 // ───────── Hybrid Native Audio Engine (for cached MP3s) ─────────
 const nativeAudio = new Audio();
@@ -560,6 +566,9 @@ function playInPlayer(t) {
 
   if (ytPlayer && ytReady && typeof ytPlayer.loadVideoById === "function") {
     try {
+      pauseRecovering = false;
+      playerIsPlaying = true;
+      updatePlayIcons(true);
       // loadVideoById automatically starts playback. Calling playVideo() simultaneously causes duplicate play race conditions.
       ytPlayer.loadVideoById({
         videoId: t.videoId,
@@ -569,6 +578,8 @@ function playInPlayer(t) {
       startYtTicker();
     } catch (e) {
       console.warn("loadVideoById error:", e);
+      playerIsPlaying = false;
+      updatePlayIcons(false);
     }
   } else {
     pendingTrack = t;
@@ -581,21 +592,25 @@ function createYTPlayer() {
   const target = document.getElementById("ytAudioPlayer");
   if (!target) return;
   try {
+    const playerVars = {
+      autoplay: 1,
+      controls: 0,
+      disablekb: 1,
+      enablejsapi: 1,
+      fs: 0,
+      playsinline: 1,
+      rel: 0,
+      iv_load_policy: 3,
+      modestbranding: 1
+    };
+    if (/^https?:$/.test(location.protocol)) {
+      playerVars.origin = location.origin;
+    }
     ytPlayer = new YT.Player("ytAudioPlayer", {
       width: "100%",
       height: "100%",
       host: "https://www.youtube.com",
-      playerVars: {
-        autoplay: 1,
-        controls: 0,
-        disablekb: 1,
-        enablejsapi: 1,
-        fs: 0,
-        playsinline: 1,
-        rel: 0,
-        iv_load_policy: 3,
-        modestbranding: 1
-      },
+      playerVars,
       events: {
         onReady: () => {
           console.log("YouTube Player is ready");
@@ -617,14 +632,15 @@ function createYTPlayer() {
         onStateChange: e => {
           console.log("YouTube State:", e.data);
           if (e.data === 1) {            // PLAYING
+            pauseRecovering = false;
             playerIsPlaying = true;
             state.errors = 0;
             updatePlayIcons(true);
             startYtTicker();
           } else if (e.data === 2) {     // PAUSED
-            // Involuntary mobile auto-pause recovery:
-            // If user did not press Pause, mobile browser background/visibility engine auto-paused it.
-            if (playerIsPlaying) {
+            // Involuntary mobile auto-pause recovery (retry once; avoid getting stuck on Pause icon if blocked)
+            if (playerIsPlaying && !pauseRecovering) {
+              pauseRecovering = true;
               setTimeout(() => {
                 if (playerIsPlaying && ytPlayer && typeof ytPlayer.playVideo === "function") {
                   try { ytPlayer.playVideo(); } catch (_) {}
@@ -632,9 +648,15 @@ function createYTPlayer() {
               }, 180);
               return;
             }
+            pauseRecovering = false;
             playerIsPlaying = false;
             updatePlayIcons(false);
+          } else if (e.data === 5) {     // CUED
+            if (playerIsPlaying) {
+              try { ytPlayer.playVideo(); } catch (_) {}
+            }
           } else if (e.data === 0) {     // ENDED
+            pauseRecovering = false;
             playerIsPlaying = false;
             updatePlayIcons(false);
             step(1, true);
@@ -891,11 +913,13 @@ async function playTrack(t, list, back = false) {
     nativeAudio.load();
   } catch (_) {}
 
-  // 1. Check if device has this song cached in Browser CacheStorage (0ms instant playback)
+  // 1. Check synchronously via LRU list before awaiting CacheStorage so user gesture stays intact for YouTube
   let cachedBlobUrl = null;
-  try {
-    cachedBlobUrl = await BrowserCache.getAudioBlobUrl(t.videoId);
-  } catch (_) {}
+  if (BrowserCache.getLRUList().some(x => x.videoId === t.videoId)) {
+    try {
+      cachedBlobUrl = await BrowserCache.getAudioBlobUrl(t.videoId);
+    } catch (_) {}
+  }
 
   if (cachedBlobUrl) {
     currentSource = "cached";
@@ -956,25 +980,29 @@ function togglePlay() {
     }
     return;
   }
-  // YouTube source
-  if (ytReady && ytPlayer) {
+  // YouTube source (only resume via playVideo() if this exact videoId is already loaded)
+  if (ytReady && ytPlayer && loadedId === state.current.videoId) {
     try {
       const s = typeof ytPlayer.getPlayerState === "function" ? ytPlayer.getPlayerState() : -1;
       if (s === 1) { // Currently playing -> pause
+        pauseRecovering = false;
         playerIsPlaying = false;
         ytPlayer.pauseVideo();
         updatePlayIcons(false);
-      } else { // Paused or stopped -> resume
+      } else if (s === 2 || s === 5 || s === 0) { // Paused, cued, or ended -> resume
+        pauseRecovering = false;
         playerIsPlaying = true;
         ytPlayer.playVideo();
         updatePlayIcons(true);
         startYtTicker();
+      } else {
+        playTrack(state.current);
       }
       return;
     } catch (_) {
-      playInPlayer(state.current);
+      playTrack(state.current);
+      return;
     }
-    return;
   }
   playTrack(state.current);
 }

@@ -182,19 +182,120 @@ def format_tracks(raw):
     return out
 
 
+def format_ytdlp_tracks(entries, limit=20):
+    out = []
+    seen = set()
+    for it in entries or []:
+        if not isinstance(it, dict):
+            continue
+        vid = it.get("id")
+        if not vid or not VIDEO_ID.match(vid) or vid in seen:
+            continue
+        dur = it.get("duration")
+        try:
+            dur = int(round(float(dur))) if dur is not None else 0
+        except (TypeError, ValueError):
+            dur = 0
+        # Skip livestreams and long multi-hour compilations when searching songs
+        if dur <= 20 or dur > 900:
+            continue
+        seen.add(vid)
+        mins, secs = divmod(dur, 60)
+        dur_text = f"{mins}:{secs:02d}"
+        cover = ""
+        thumbs_list = it.get("thumbnails") or []
+        if thumbs_list:
+            cover = thumbs_list[-1].get("url", "")
+        artist = it.get("artist") or it.get("channel") or it.get("uploader") or "Unknown artist"
+        out.append({
+            "videoId": vid,
+            "title": it.get("title") or "Unknown title",
+            "artist": artist,
+            "album": it.get("album") or "Single",
+            "duration": dur,
+            "durationText": dur_text,
+            "cover": cover or f"/api/thumbnail/{vid}.jpg",
+            "thumbnailUrl": f"/api/thumbnail/{vid}.jpg",
+            "isExplicit": False,
+        })
+        if len(out) >= limit:
+            break
+    return out
+
+
+def yt_dlp_search_songs(query, limit):
+    try:
+        import yt_dlp
+        fetch_n = max(limit + 4, 8)
+        ydl_opts = {
+            "quiet": True,
+            "no_warnings": True,
+            "extract_flat": True,
+            "skip_download": True,
+            "ignoreerrors": True,
+        }
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            info = ydl.extract_info(f"ytsearch{fetch_n}:{query} song", download=False)
+        return format_ytdlp_tracks((info or {}).get("entries"), limit=limit)
+    except Exception as e:
+        log.warning("yt_dlp fallback search failed for %r: %s", query, e)
+        return []
+
+
+def yt_dlp_playlist_tracks(playlist_id, limit=30):
+    try:
+        import yt_dlp
+        ydl_opts = {
+            "quiet": True,
+            "no_warnings": True,
+            "extract_flat": True,
+            "skip_download": True,
+            "ignoreerrors": True,
+            "playlistend": limit + 5,
+        }
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            info = ydl.extract_info(f"https://www.youtube.com/playlist?list={playlist_id}", download=False)
+        return format_ytdlp_tracks((info or {}).get("entries"), limit=limit)
+    except Exception as e:
+        log.warning("yt_dlp playlist fallback failed for %s: %s", playlist_id, e)
+        return []
+
+
 def search_songs(query, limit):
     key = (query.lower(), limit)
     hit = searches.get(key)
-    if hit is not None:
+    if hit:
         return hit
-    tracks = format_tracks(ytmusic.search(query, filter="songs", limit=limit))
-    searches.set(key, tracks)
-    # Automatically pre-cache thumbnail and audio of the top search result for instant 0ms playback
+
+    tracks = []
+    # Tier 1: ytmusicapi filtered songs search (thread-safe fresh instance fallback if needed)
+    try:
+        tracks = format_tracks(ytmusic.search(query, filter="songs", limit=limit))
+    except Exception as e:
+        log.warning("ytmusic filtered search failed for %r: %s", query, e)
+
+    # Tier 2: ytmusicapi unfiltered search (handles cloud IPs where filter='songs' returns empty)
+    if not tracks:
+        try:
+            raw = ytmusic.search(query, limit=max(limit, 15))
+            songs_and_videos = [
+                it for it in (raw or [])
+                if it.get("videoId") and it.get("resultType") in ("song", "video", None)
+            ]
+            tracks = format_tracks(songs_and_videos)[:limit]
+        except Exception as e:
+            log.warning("ytmusic unfiltered search failed for %r: %s", query, e)
+
+    # Tier 3: yt_dlp flat search fallback (works reliably on Render / datacenter IPs)
+    if not tracks:
+        tracks = yt_dlp_search_songs(query, limit)
+
+    # Only cache non-empty results so failed upstream responses never poison the cache
     if tracks:
+        searches.set(key, tracks)
         top_vid = tracks[0].get("videoId")
         if top_vid:
             download_pool.submit(download_thumbnail_job, top_vid)
-            download_pool.submit(download_audio_job, top_vid)
     return tracks
 
 
@@ -219,20 +320,59 @@ def health():
     return jsonify(ok=True, thumbs=len(thumbs), searches=len(searches))
 
 
+def get_trending_tracks(limit=30):
+    cached = trending.get("t")
+    if cached and cached.get("tracks"):
+        return cached["tracks"][:limit]
+
+    tracks = []
+    # Tier 1: ytmusicapi search
+    try:
+        tracks = format_tracks(ytmusic.search("Top Global Hits", filter="songs", limit=limit))
+    except Exception as e:
+        log.warning("trending search failed: %s", e)
+
+    # Tier 2: ytmusicapi charts -> playlist
+    if not tracks:
+        for country in ("IN", "ZZ"):
+            try:
+                charts = ytmusic.get_charts(country)
+                videos = charts.get("videos") or []
+                for v in videos:
+                    pid = v.get("playlistId")
+                    if pid:
+                        pl = ytmusic.get_playlist(pid, limit=limit)
+                        tracks = format_tracks(pl.get("tracks"))
+                        if tracks:
+                            break
+                if tracks:
+                    break
+            except Exception as e:
+                log.warning("trending charts (%s) failed: %s", country, e)
+
+    # Tier 3: yt_dlp chart playlist / search fallback (works on datacenter IPs)
+    if not tracks:
+        tracks = yt_dlp_playlist_tracks("PL4fGSI1pDJn6t3TXLGiiJdD-sZbrG3tG0", limit=limit)
+    if not tracks:
+        tracks = yt_dlp_search_songs("Top Global English Hindi Hits", limit=limit)
+
+    if tracks:
+        trending.set("t", {"tracks": tracks, "count": len(tracks)})
+    return tracks[:limit]
+
+
 @app.route("/api/trending")
 def api_trending():
     cached = trending.get("t")
-    if cached:
+    if cached and cached.get("tracks"):
         return jsonify(cached)
-    try:
-        tracks = format_tracks(ytmusic.search("Top Global Hits", filter="songs", limit=30))
-        data = {"tracks": tracks, "count": len(tracks)}
-        trending.set("t", data)
-        return jsonify(data)
-    except Exception as e:
-        log.warning("trending failed: %s", e)
-        stale = trending.get("t", stale=True)
-        return jsonify({**stale, "stale": True}) if stale else err("Trending is unavailable right now", 502)
+    tracks = get_trending_tracks(30)
+    if tracks:
+        return jsonify({"tracks": tracks, "count": len(tracks)})
+    stale = trending.get("t", stale=True)
+    if stale and stale.get("tracks"):
+        return jsonify({**stale, "stale": True})
+    return err("Trending is unavailable right now", 502)
 
 
 @app.route("/api/suggestions")
@@ -240,13 +380,19 @@ def api_suggestions():
     q = request.args.get("q", "").strip()[:100]
     if len(q) < 2:
         return jsonify(suggestions=[], songs=[])
+    sugg_future = pool.submit(ytmusic.get_search_suggestions, q)
+    songs_future = pool.submit(search_songs, q, 4)
+    suggestions = []
+    songs = []
     try:
-        sugg = pool.submit(ytmusic.get_search_suggestions, q)
-        songs = pool.submit(search_songs, q, 4)
-        return jsonify(query=q, suggestions=(sugg.result() or [])[:6], songs=songs.result()[:4])
+        suggestions = (sugg_future.result(timeout=8) or [])[:6]
     except Exception as e:
-        log.warning("suggestions failed: %s", e)
-        return jsonify(suggestions=[], songs=[], error="suggestions unavailable"), 502
+        log.warning("suggestions text failed for %r: %s", q, e)
+    try:
+        songs = (songs_future.result(timeout=10) or [])[:4]
+    except Exception as e:
+        log.warning("suggestions songs failed for %r: %s", q, e)
+    return jsonify(query=q, suggestions=suggestions, songs=songs)
 
 
 @app.route("/api/search")
@@ -516,15 +662,7 @@ def compute_recommendations(user_id=None, recent_artists=None):
     is_personalized = bool(user_events or user_top_artists)
 
     # Global trending tracks pool
-    global_trending = []
-    try:
-        cached_t = trending.get("t")
-        if cached_t and cached_t.get("tracks"):
-            global_trending = cached_t["tracks"]
-        else:
-            global_trending = format_tracks(ytmusic.search("Top Global Hits", filter="songs", limit=25))
-    except Exception as e:
-        log.warning("recommendations global trending fallback error: %s", e)
+    global_trending = get_trending_tracks(25)
 
     # --- BUILD JUMP SECTION (6 tracks) ---
     jump_tracks = []
@@ -624,7 +762,8 @@ def compute_recommendations(user_id=None, recent_artists=None):
         "jump": jump_tracks[:6],
         "trending": trending_tracks[:15]
     }
-    recommendations_cache.set(cache_key, result)
+    if jump_tracks or trending_tracks:
+        recommendations_cache.set(cache_key, result)
     return result
 
 
